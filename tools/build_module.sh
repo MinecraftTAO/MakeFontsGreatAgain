@@ -96,7 +96,6 @@ download_file() {
 }
 
 require_cmd curl
-require_cmd unzip
 require_cmd python3
 
 [[ -f "$ROOT_DIR/module.prop" ]] || die "module.prop not found in $ROOT_DIR"
@@ -178,7 +177,7 @@ STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mfga-build.XXXXXX")"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
 log "Extracting upstream base $UPSTREAM_ASSET_NAME..."
-unzip -q "$UPSTREAM_ZIP" -d "$STAGE_DIR"
+python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$UPSTREAM_ZIP" "$STAGE_DIR"
 
 # Copy module.prop with resolved version / versionCode
 python3 - "$ROOT_DIR/module.prop" "$STAGE_DIR/module.prop" "$VERSION" "$VERSION_CODE" <<'PY'
