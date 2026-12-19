@@ -1,0 +1,149 @@
+name: Build and Release Module
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version tag (e.g. v1.1; leave empty to use module.prop version)'
+        required: false
+        type: string
+      version_code:
+        description: 'Integer versionCode (leave empty to keep or auto-increment from module.prop)'
+        required: false
+        type: string
+      upstream_tag:
+        description: 'Upstream Numbersf/MakeFontsGreatAgain release tag (leave empty for latest)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release version
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+        run: |
+          set -euo pipefail
+          PROP_VER="$(sed -n 's/^version=//p' module.prop | head -n 1 | tr -d '\r')"
+          PROP_CODE="$(sed -n 's/^versionCode=//p' module.prop | head -n 1 | tr -d '\r')"
+
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            VER="$REF_NAME"
+          elif [[ -n "$INPUT_VERSION" ]]; then
+            VER="$INPUT_VERSION"
+          else
+            VER="$PROP_VER"
+          fi
+
+          if [[ -n "$INPUT_VERSION_CODE" ]]; then
+            VCODE="$INPUT_VERSION_CODE"
+          elif [[ "$VER" != "$PROP_VER" ]]; then
+            VCODE="$((PROP_CODE + 1))"
+          else
+            VCODE="$PROP_CODE"
+          fi
+
+          [[ -n "$VER" ]] || { echo "Empty version" >&2; exit 1; }
+          [[ "$VCODE" =~ ^[0-9]+$ ]] || { echo "Invalid versionCode: $VCODE" >&2; exit 1; }
+
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VCODE" >> "$GITHUB_OUTPUT"
+          echo "upstream_tag=$INPUT_UPSTREAM_TAG" >> "$GITHUB_OUTPUT"
+          echo "Resolved release: version=$VER, versionCode=$VCODE"
+
+      - name: Build module zip
+        id: build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_OVERRIDE: ${{ steps.meta.outputs.version }}
+          VERSION_CODE_OVERRIDE: ${{ steps.meta.outputs.version_code }}
+          UPSTREAM_TAG: ${{ steps.meta.outputs.upstream_tag }}
+        run: |
+          chmod +x tools/build_module.sh
+          bash tools/build_module.sh
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ steps.build.outputs.version }}
+          VCODE: ${{ steps.build.outputs.version_code }}
+          ZIP_PATH: ${{ steps.build.outputs.zip_path }}
+          ZIP_NAME: ${{ steps.build.outputs.zip_name }}
+          UPSTREAM_ASSET: ${{ steps.build.outputs.upstream_asset }}
+          SHA256: ${{ steps.build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          NOTES=$(cat <<EOF
+          - Version: \`${VER}\` (\`versionCode=${VCODE}\`)
+          - Upstream base: \`${UPSTREAM_ASSET}\`
+          - SHA256 (\`${ZIP_NAME}\`): \`${SHA256}\`
+          EOF
+          )
+          if gh release view "$VER" >/dev/null 2>&1; then
+            gh release upload "$VER" "$ZIP_PATH" --clobber
+            gh release edit "$VER" --title "MFGA霞鹜文楷Mono Nerd ${VER}" --notes "$NOTES"
+          else
+            gh release create "$VER" "$ZIP_PATH" \
+              --target "${GITHUB_SHA}" \
+              --title "MFGA霞鹜文楷Mono Nerd ${VER}" \
+              --notes "$NOTES"
+          fi
+
+      - name: Update update.json and module.prop on custom branch
+        env:
+          VER: ${{ steps.build.outputs.version }}
+          VCODE: ${{ steps.build.outputs.version_code }}
+          ZIP_NAME: ${{ steps.build.outputs.zip_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git fetch origin custom
+          git checkout -B custom origin/custom
+
+          python3 - "$VER" "$VCODE" "$ZIP_NAME" "$REPO" <<'PY'
+          import json, re, sys
+          ver, vcode, zip_name, repo = sys.argv[1:5]
+          data = {
+              "version": ver,
+              "versionCode": int(vcode),
+              "zipUrl": f"https://github.com/{repo}/releases/download/{ver}/{zip_name}",
+              "changelog": f"https://raw.githubusercontent.com/{repo}/custom/changelog.md",
+          }
+          with open("update.json", "w", encoding="utf-8", newline="\n") as f:
+              json.dump(data, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+
+          prop = open("module.prop", "r", encoding="utf-8").read()
+          prop = re.sub(r"(?m)^version=.*$", f"version={ver}", prop)
+          prop = re.sub(r"(?m)^versionCode=.*$", f"versionCode={vcode}", prop)
+          with open("module.prop", "w", encoding="utf-8", newline="\n") as f:
+              f.write(prop)
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet -- update.json module.prop; then
+            echo "update.json and module.prop are already up to date."
+          else
+            git add update.json module.prop
+            git commit -m "chore(release): update update.json for ${VER}"
+            git push origin custom
+          fi

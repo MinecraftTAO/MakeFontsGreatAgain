@@ -1,6 +1,20 @@
 SKIPUNZIP=0
 . "$MODPATH/lang/lang.sh"
 
+# 自动清理旧版模块 ID，方便老用户直接覆盖升级
+LEGACY_MOD_DIR="/data/adb/modules/MFGA_wenkai_mono_nerd"
+if [ -d "$LEGACY_MOD_DIR" ]; then
+  ui_print "- 检测到旧版模块 (MFGA_wenkai_mono_nerd)，已标记为重启后自动移除"
+  touch "$LEGACY_MOD_DIR/disable" "$LEGACY_MOD_DIR/remove"
+fi
+LEGACY_STATE_DIR="/data/adb/MFGA_wenkai_mono_nerd"
+NEW_STATE_DIR="/data/adb/mfga_lxgw_wenkai_mono_nerd"
+if [ -d "$LEGACY_STATE_DIR" ] && [ ! -d "$NEW_STATE_DIR" ]; then
+  mkdir -p "$NEW_STATE_DIR"
+  [ -f "$LEGACY_STATE_DIR/gms_user_off" ] && cp -f "$LEGACY_STATE_DIR/gms_user_off" "$NEW_STATE_DIR/gms_user_off"
+  [ -f "$LEGACY_STATE_DIR/gms_block" ] && cp -f "$LEGACY_STATE_DIR/gms_block" "$NEW_STATE_DIR/gms_block"
+fi
+
 version_check() {
   if [ -d /data/adb/ksu ]; then
     if [ -z "$KSU_VER_CODE" ] || [ -z "$KSU_KERNEL_VER_CODE" ]; then
