@@ -1,6 +1,6 @@
 {
-  "version": "17.1.2.12-18-alpha2",
-  "versionCode": 1717180006,
-  "zipUrl": "https://github.com/Numbersf/MakeFontsGreatAgain/releases/download/1717180006/MFGA-17.1.2.12-18-alpha2.1717180006.zip",
-  "changelog": "https://raw.githubusercontent.com/Numbersf/MakeFontsGreatAgain/main/changelog.md"
+  "version": "v1.0",
+  "versionCode": 1,
+  "zipUrl": "https://github.com/MinecraftTAO/MakeFontsGreatAgain/releases/download/v1.0/mfga_lxgw_wenkai_mono_nerd-v1.0.zip",
+  "changelog": "https://raw.githubusercontent.com/MinecraftTAO/MakeFontsGreatAgain/custom/changelog.md"
 }

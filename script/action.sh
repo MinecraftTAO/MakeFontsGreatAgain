@@ -2,7 +2,7 @@
 # MFGA - GMS 字体屏蔽控制脚本
 #
 # 用法: sh action.sh [block|restore|status]
-#   block    屏蔽: 禁用 GMS 字体组件 + 清理 GMS 字体缓存, 并记录开关状态
+#   block    屏蔽: 禁用 GMS 字体组件 + 清理 GMS 字体缓存 (兼容 font_guard 只读挂载), 并记录开关状态
 #   restore  恢复: 把 GMS 字体组件恢复为系统默认状态, 并清除开关状态
 #   status   仅输出当前状态: 1=已屏蔽 0=未屏蔽 (供 WebUI 读取开关初始值)
 #   (无参数) 管理器 Action 按钮: 按当前状态切换, 音量下键确认 / 音量上键退出
@@ -18,10 +18,12 @@ COMP_UPDATE="com.google.android.gms.fonts.update.UpdateSchedulerService"
 COMP_PROVIDER="com.google.android.gms.fonts.provider.FontsProvider"
 GMS_COMPS="$COMP_UPDATE $COMP_PROVIDER"
 
-STATE_DIR="/data/adb/MFGA"
+STATE_DIR="/data/adb/mfga_lxgw_wenkai_mono_nerd"
 FLAG="$STATE_DIR/gms_block"
+USER_OFF="$STATE_DIR/gms_user_off"
 NO_DUMP="$STATE_DIR/pm_dump_unreliable"
 
+. "$MODPATH/font_guard.sh"
 
 pm_ready() {
   command -v pm >/dev/null 2>&1 && pm path "$GMS_PKG" >/dev/null 2>&1
@@ -41,7 +43,20 @@ provider_listed_disabled() {
   pm dump "$GMS_PKG" 2>/dev/null | sed -n '/^ *disabledComponents:/,/:/p' | grep -q "^ *$COMP_PROVIDER *$"
 }
 
+system_server_pid() {
+  pidof system_server 2>/dev/null | awk '{print $1}'
+}
+
+font_guard_active() {
+  ss_pid=$(system_server_pid)
+  [ -n "$ss_pid" ] && font_guard_is_ro_tmpfs "/proc/$ss_pid/mountinfo" /data/fonts/files
+}
+
 gms_font_files_present() {
+  # 若 system_server 已看到 /data/fonts/files 的只读空 tmpfs 挂载，底层文件不会暴露给系统字体服务
+  if font_guard_active; then
+    return 1
+  fi
   [ -n "$(find /data/fonts/files -type f 2>/dev/null | head -n 1)" ]
 }
 
@@ -142,18 +157,52 @@ ENABLE_GMSF() {
 
 DEL_GMSF() {
   echo "$(msg DEL_GMS_FONT)"
+  del_fail=0
 
   if [ -d /data/fonts ]; then
-    echo "$(msg DEL_DATA_FONTS)"
-    cmd font clear >/dev/null 2>&1
-    rm -rf /data/fonts/*
-    echo "$(msg DEL_DATA_DONE)"
+    # A mount may be visible to system_server even if it is hidden here.
+    SYSTEM_SERVER_PID=$(system_server_pid)
+    SYSTEM_MOUNTS="/proc/$SYSTEM_SERVER_PID/mountinfo"
+    if [ -z "$SYSTEM_SERVER_PID" ] || [ ! -r /proc/self/mountinfo ] || [ ! -r "$SYSTEM_MOUNTS" ]; then
+      echo "Font guard: cannot verify mount state; skipping /data/fonts cleanup."
+      del_fail=1
+    else
+      font_guard_has_mount_tree /proc/self/mountinfo /data/fonts
+      self_mount=$?
+      font_guard_has_mount_tree "$SYSTEM_MOUNTS" /data/fonts
+      system_mount=$?
+      if [ "$self_mount" -eq 0 ] || [ "$system_mount" -eq 0 ]; then
+        echo "Font guard: mounted font directories detected; skipping /data/fonts cleanup."
+      elif [ "$self_mount" -ne 1 ] || [ "$system_mount" -ne 1 ] || [ -L /data/fonts ]; then
+        echo "Font guard: unsafe or unknown mount state; skipping /data/fonts cleanup."
+        del_fail=1
+      else
+        echo "$(msg DEL_DATA_FONTS)"
+        cmd font clear >/dev/null 2>&1
+        # 保留 /data/fonts/config 和 /data/fonts/files 目录本身（及其权限/SELinux 标签），仅清空目录内缓存
+        for entry in /data/fonts/*; do
+          [ -e "$entry" ] || continue
+          case "$entry" in
+            /data/fonts/config|/data/fonts/files)
+              if [ -d "$entry" ] && [ ! -L "$entry" ]; then
+                find "$entry" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || del_fail=1
+              fi
+              ;;
+            *)
+              rm -rf -- "$entry" || del_fail=1
+              ;;
+          esac
+        done
+        [ "$del_fail" -eq 0 ] && echo "$(msg DEL_DATA_DONE)"
+      fi
+    fi
   fi
 
-  for D in /data/user/*/"$GMS_PKG"/files/fonts /data/user_de/*/"$GMS_PKG"/files/fonts; do
-    [ -d "$D" ] && rm -rf "$D"
+  for D in /data/user/*/"$GMS_PKG"/files/fonts* /data/user_de/*/"$GMS_PKG"/files/fonts*; do
+    [ -e "$D" ] && { rm -rf "$D" || del_fail=1; }
   done
-  echo "$(msg DEL_ALL_DONE)"
+  [ "$del_fail" -eq 0 ] && echo "$(msg DEL_ALL_DONE)"
+  return "$del_fail"
 }
 
 DO_BLOCK() {
@@ -162,9 +211,9 @@ DO_BLOCK() {
   CHECK_PM
   DISABLE_GMSF
   rc=$?
-  DEL_GMSF
+  DEL_GMSF || rc=1
   if [ "$rc" -eq 0 ]; then
-    mkdir -p "$STATE_DIR" && : > "$FLAG"
+    mkdir -p "$STATE_DIR" && rm -f "$USER_OFF" && : > "$FLAG"
     if provider_listed_disabled; then
       rm -f "$NO_DUMP"
     else
@@ -179,7 +228,12 @@ DO_RESTORE() {
   CHECK_PM
   ENABLE_GMSF
   rc=$?
-  [ "$rc" -eq 0 ] && rm -f "$FLAG" "$NO_DUMP"
+  if [ "$rc" -eq 0 ]; then
+    mkdir -p "$STATE_DIR" && rm -f "$FLAG" "$NO_DUMP" && : > "$USER_OFF"
+    if font_guard_active; then
+      echo "Font guard: read-only /data/fonts guard is still mounted; reboot to release it."
+    fi
+  fi
   return $rc
 }
 

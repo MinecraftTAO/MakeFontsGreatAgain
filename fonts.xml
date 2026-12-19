@@ -119,6 +119,7 @@
     <alias name="helvetica" to="sans-serif" />
     <alias name="tahoma" to="sans-serif" />
     <alias name="verdana" to="sans-serif" />
+    <alias name="roboto" to="sans-serif" />
 
     <family name="sans-serif-condensed">
         <font supportedAxes="wght,ital">Roboto-Regular.ttf

@@ -1,0 +1,3 @@
+# Allow the labeled read-only tmpfs mounts used by the font guard.
+allow font_data_file font_data_file filesystem associate
+allow system_data_file system_data_file filesystem associate

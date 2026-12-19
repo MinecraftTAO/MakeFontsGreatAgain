@@ -121,7 +121,7 @@ function warn(msg) {
 }
 
 async function ensureDir() {
-    await exec('mkdir -p /data/adb/modules/MFGA/system/fonts');
+    await exec('mkdir -p /data/adb/modules/mfga_lxgw_wenkai_mono_nerd/system/fonts');
 }
 
 function highlightDisabledFiles(lsOutput) {
@@ -130,7 +130,7 @@ function highlightDisabledFiles(lsOutput) {
 
 async function showCurrentFiles() {
     try {
-        const ls = await exec('ls -l /data/adb/modules/MFGA/system/fonts 2>&1');
+        const ls = await exec('ls -l /data/adb/modules/mfga_lxgw_wenkai_mono_nerd/system/fonts 2>&1');
 
         let output = typeof ls === 'string'
             ? ls
@@ -152,9 +152,9 @@ async function handleFont(action) {
     }
 
     await ensureDir();
-    const dir = '/data/adb/modules/MFGA/system/fonts';
+    const dir = '/data/adb/modules/mfga_lxgw_wenkai_mono_nerd/system/fonts';
     const filePath = `${dir}/${name}`;
-    const backupDir = '/data/adb/modules/MFGA/uni_backup';
+    const backupDir = '/data/adb/modules/mfga_lxgw_wenkai_mono_nerd/uni_backup';
     await exec(`mkdir -p "${backupDir}"`);
 
     const isDisable = action === 'disable';
@@ -183,7 +183,7 @@ async function handleFont(action) {
         // 检查是否有 Unicode 区间
         if (ranges) {
             // 有 Unicode 区间 → 调用 unicode_filter.sh
-            const cmd = `sh /data/adb/modules/MFGA/unicode_filter.sh "${filename}" "${ranges}"`;
+            const cmd = `sh /data/adb/modules/mfga_lxgw_wenkai_mono_nerd/unicode_filter.sh "${filename}" "${ranges}"`;
             log(`${t('LOG_TRY_DISABLE')}${filename}${t('LOG_RANGE')}${ranges}`);
             try {
                 const result = await exec(cmd);
@@ -275,7 +275,7 @@ async function handleRecolor() {
     log(`${t('LOG_TRY_RECOLOR')}${raw}`);
 
     try {
-        const cmd = `sh /data/adb/modules/MFGA/recolor_glyph.sh "${raw}"`;
+        const cmd = `sh /data/adb/modules/mfga_lxgw_wenkai_mono_nerd/recolor_glyph.sh "${raw}"`;
         const result = await exec(cmd);
         let output = typeof result === 'string' ? result
             : (result.stdout ?? result.output ?? '');
@@ -334,7 +334,7 @@ async function handleRecolor() {
     }
 }
 
-const GMS_SCRIPT = '/data/adb/modules/MFGA/action.sh';
+const GMS_SCRIPT = '/data/adb/modules/mfga_lxgw_wenkai_mono_nerd/action.sh';
 
 const runScript = (cmd, args = [], envVars = {}) => new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { env: envVars });

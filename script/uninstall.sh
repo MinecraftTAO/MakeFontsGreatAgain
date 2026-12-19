@@ -1,6 +1,6 @@
 #!/system/bin/sh
 
-STATE_DIR="/data/adb/MFGA"
+STATE_DIR="/data/adb/mfga_lxgw_wenkai_mono_nerd"
 if [ -d /data/adb/service.d ]; then
   ONESHOT="/data/adb/service.d/mfga_gms_restore.sh"
   RUN_NOW=0

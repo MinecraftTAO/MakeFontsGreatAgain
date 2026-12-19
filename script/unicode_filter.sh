@@ -1,6 +1,6 @@
 #!/system/bin/sh
 
-MODULE_DIR="/data/adb/modules/MFGA"
+MODULE_DIR="/data/adb/modules/mfga_lxgw_wenkai_mono_nerd"
 BIN_DIR="$MODULE_DIR/bin"
 FONTS_DIR="$MODULE_DIR/system/fonts"
 

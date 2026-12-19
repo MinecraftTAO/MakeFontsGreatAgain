@@ -1,6 +1,6 @@
 #!/system/bin/sh
 
-MOD_DIR="/data/adb/modules/MFGA"
+MOD_DIR="/data/adb/modules/mfga_lxgw_wenkai_mono_nerd"
 BIN_DIR="$MOD_DIR/bin"
 FONT_DIR="$MOD_DIR/system/fonts"
 WEIGHTS="100 200 300 400 500 600 700 800 900"
