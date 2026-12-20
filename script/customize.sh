@@ -111,8 +111,8 @@ for FONT_DIR in /system/fonts /product/fonts /system/product/fonts /system_ext/f
         ;;
     esac
 
-    # 扫描包含 Roboto, GoogleSans, Sys, Inter, DroidSans 等常见的英文/数字相关字体
-    for f in "$FONT_DIR"/Roboto*.ttf "$FONT_DIR"/GoogleSans*.ttf "$FONT_DIR"/Sys*.ttf "$FONT_DIR"/Inter*.ttf "$FONT_DIR"/DroidSans*.ttf; do
+    # 扫描包含 Roboto, GoogleSans, ProductSans, Sys, Inter, DroidSans 等常见的英文/数字相关字体
+    for f in "$FONT_DIR"/Roboto*.ttf "$FONT_DIR"/GoogleSans*.ttf "$FONT_DIR"/ProductSans*.ttf "$FONT_DIR"/Sys*.ttf "$FONT_DIR"/Inter*.ttf "$FONT_DIR"/DroidSans*.ttf; do
       if [ -f "$f" ]; then
         FNAME=$(basename "$f")
 
@@ -147,8 +147,8 @@ for FONT_DIR in /system/fonts /product/fonts /system/product/fonts /system_ext/f
           elif [ -f "$FONT_400" ]; then
             TARGET_FONT="$FONT_400"
           fi
-        elif echo "$FNAME" | grep -qi "^GoogleSans"; then
-          # GoogleSans / GoogleSansFlex（Pixel / PixelOS / AOSP fonts_customization.xml）：
+        elif echo "$FNAME" | grep -qiE "^(GoogleSans|ProductSans)"; then
+          # GoogleSans / GoogleSansFlex / ProductSans（Pixel / PixelOS / AOSP fonts_customization.xml）：
           # 优先使用轻量西文母本（~241KB，无 CJK 与 U+E000 冲突），英文走霞鹜文楷，中文按回退链正常区分 200/300/400/700 字重
           if [ -f "$FONT_LATIN_REG" ]; then
             TARGET_FONT="$FONT_LATIN_REG"
@@ -166,6 +166,7 @@ for FONT_DIR in /system/fonts /product/fonts /system/product/fonts /system_ext/f
             ln "$TARGET_FONT" "$MOD_FONT_DIR/$FNAME" 2>/dev/null || cp -f "$TARGET_FONT" "$MOD_FONT_DIR/$FNAME"
           else
             cp -f "$TARGET_FONT" "$MOD_FONT_DIR/$FNAME"
+            ui_print "  -> 劫持 ${FONT_DIR}/${FNAME} ($(basename "$TARGET_FONT"))"
           fi
           chmod 0644 "$MOD_FONT_DIR/$FNAME" 2>/dev/null
         fi
@@ -174,6 +175,17 @@ for FONT_DIR in /system/fonts /product/fonts /system/product/fonts /system_ext/f
     done
   fi
 done
+
+# 修正 search_dirs.sh 与英文字体劫持在 customize.sh 中新创建目录/文件的 SELinux 上下文与权限：
+# KernelSU 的 installer.sh 在执行 customize.sh 之前就已跑完默认 set_perm_recursive，
+# 若不在此补跑，新生成的 $MODPATH/system/product/fonts/* 会残留 adb_data_file 标签并被 meta-overlayfs 原样带入 modules.img！
+if type set_perm_recursive >/dev/null 2>&1; then
+  set_perm_recursive "$MODPATH/system" 0 0 0755 0644
+else
+  chmod -R a+rX "$MODPATH/system" 2>/dev/null
+  chcon -R u:object_r:system_file:s0 "$MODPATH/system" 2>/dev/null || true
+fi
+
 ui_print "- 英文字体智能劫持完成！"
 # ==========================================
 

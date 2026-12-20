@@ -198,7 +198,7 @@ DEL_GMSF() {
     fi
   fi
 
-  for D in /data/user/*/"$GMS_PKG"/files/fonts* /data/user_de/*/"$GMS_PKG"/files/fonts*; do
+  for D in /data/user/*/"$GMS_PKG"/files/fonts* /data/user_de/*/"$GMS_PKG"/files/fonts* /data/user/*/"$GMS_PKG"/cache/fonts*; do
     [ -e "$D" ] && { rm -rf "$D" || del_fail=1; }
   done
   [ "$del_fail" -eq 0 ] && echo "$(msg DEL_ALL_DONE)"
