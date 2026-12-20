@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - custom
     paths:
       - 'mfga-xposed/**'
       - '.github/workflows/build-mfga-xposed.yml'

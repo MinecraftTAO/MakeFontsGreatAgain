@@ -14,7 +14,7 @@ class ModernEntry : XposedModule() {
 
     override fun onPackageLoaded(param: PackageLoadedParam) {
         super.onPackageLoaded(param)
-        log(Log.INFO, TAG, "MFGA v1.5 (modern) attach: " + param.packageName)
+        log(Log.INFO, TAG, "MFGA v1.6 (modern) attach: " + param.packageName)
     }
 
     override fun onPackageReady(param: PackageReadyParam) {
@@ -42,6 +42,7 @@ class ModernEntry : XposedModule() {
         hookStaticFactory(cl, "createFromFile")
         hookCreateWithWeight(cl)   // Typeface.create(Typeface, int weight, boolean italic) — API 28+
         hookCreateWithStyle(cl)    // Typeface.create(Typeface, int style)
+        hookCreateWithFamily(cl)   // Typeface.create(String familyName, int style)
     }
 
     private fun hookStaticFactory(cl: ClassLoader, methodName: String) {
@@ -77,6 +78,27 @@ class ModernEntry : XposedModule() {
             )
             hookAndReplace(m)
         }.onFailure { log(Log.WARN, TAG, "hook Typeface.create(Typeface,int) failed: $it") }
+    }
+
+    private fun hookCreateWithFamily(cl: ClassLoader) {
+        runCatching {
+            val typefaceClass = Class.forName("android.graphics.Typeface", false, cl)
+            val m = typefaceClass.getDeclaredMethod(
+                "create", String::class.java, Int::class.javaPrimitiveType
+            )
+            deoptimize(m)
+            hook(m).intercept { chain ->
+                if (FontForceCore.isReplacing()) {
+                    return@intercept chain.proceed()
+                }
+                val familyName = chain.getArg(0) as? String
+                if (!FontForceCore.shouldRedirectFamily(familyName)) {
+                    return@intercept chain.proceed()
+                }
+                val original = chain.proceed() as? Typeface
+                FontForceCore.systemReplacementFor(original)
+            }
+        }.onFailure { log(Log.WARN, TAG, "hook Typeface.create(String,int) failed: $it") }
     }
 
     /** 统一的 hook 逻辑：deoptimize 绕过内联 + 把结果换成系统字体（保留原本 style/weight）。 */

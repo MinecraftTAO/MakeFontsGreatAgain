@@ -35,6 +35,30 @@ public final class FontForceCore {
     }
 
     /**
+     * 判断 Typeface.create(String familyName, int style) 传入的命名族是否需要重定向。
+     * 保留标准系统基础族（sans-serif / serif / monospace / roboto 等），
+     * 重定向 google-sans* / product-sans* / variable-* 等定制命名族。
+     */
+    public static boolean shouldRedirectFamily(String familyName) {
+        if (familyName == null || familyName.isEmpty()) {
+            return false;
+        }
+        String lower = familyName.toLowerCase(java.util.Locale.ROOT);
+        if (lower.equals("sans-serif")
+                || lower.startsWith("sans-serif-")
+                || lower.equals("serif")
+                || lower.startsWith("serif-")
+                || lower.equals("monospace")
+                || lower.equals("roboto")
+                || lower.equals("roboto-flex")
+                || lower.equals("cursive")
+                || lower.equals("casual")) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * 给定原本要被创建出来的自定义字体(可能为 null)，
      * 返回一个样式相同、但字形来自系统默认字体的 Typeface。
      */

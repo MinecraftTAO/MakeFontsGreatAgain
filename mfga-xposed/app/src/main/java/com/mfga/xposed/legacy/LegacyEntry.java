@@ -18,15 +18,13 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 public class LegacyEntry implements IXposedHookLoadPackage {
 
     private static final String TAG = "MFGA";
-    private static final java.util.Set<String> TARGET_PACKAGES = new java.util.HashSet<>(
-            java.util.Arrays.asList("com.github.android", "com.twitter.android", "org.telegram.messenger", "xyz.nextalone.nagram", "com.zhiliaoapp.musically", "com.google.android.youtube", "com.reddit.frontpage"));
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
-        if (!TARGET_PACKAGES.contains(lpparam.packageName)) {
+        if (lpparam == null || lpparam.packageName == null || "android".equals(lpparam.packageName)) {
             return;
         }
-        Log.i(TAG, "MFGA v1.5 (legacy) attach: " + lpparam.packageName);
+        Log.i(TAG, "MFGA v1.6 (legacy) attach: " + lpparam.packageName);
 
         XC_MethodHook replaceWithSystemFont = new XC_MethodHook() {
             @Override
@@ -102,6 +100,28 @@ public class LegacyEntry implements IXposedHookLoadPackage {
                     replaceWithSystemFont);
         } catch (Throwable t) {
             Log.w(TAG, "hook Typeface.create(Typeface,int) failed", t);
+        }
+        try {
+            XposedHelpers.findAndHookMethod(
+                    Typeface.class, "create",
+                    String.class, int.class,
+                    new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            if (FontForceCore.isReplacing()) {
+                                return;
+                            }
+                            String familyName = (param.args[0] instanceof String) ? (String) param.args[0] : null;
+                            if (!FontForceCore.shouldRedirectFamily(familyName)) {
+                                return;
+                            }
+                            Object result = param.getResult();
+                            Typeface original = (result instanceof Typeface) ? (Typeface) result : null;
+                            param.setResult(FontForceCore.systemReplacementFor(original));
+                        }
+                    });
+        } catch (Throwable t) {
+            Log.w(TAG, "hook Typeface.create(String,int) failed", t);
         }
     }
 }
