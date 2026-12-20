@@ -1,23 +1,32 @@
 **`简体中文`** | [English](README-en.md)
 
-<img src="https://raw.githubusercontent.com/Numbersf/MakeFontsGreatAgain/main/banner.png" alt="MFGA" width="100%"/>
+<img src="https://raw.githubusercontent.com/MinecraftTAO/MakeFontsGreatAgain/custom/banner.png" alt="MFGA 霞鹜文楷 Mono Nerd" width="100%"/>
 
-# MFGA
+# MFGA 霞鹜文楷 Mono Nerd
 
-**Make Fonts Great Again !**
+**Make Fonts Great Again ! — LXGW WenKai Mono Nerd 定制版**
 
-[![Channel](https://img.shields.io/badge/Follow-Telegram-blue.svg?logo=telegram)](https://t.me/AndroidCoreLayer)
-[![Coolapk](https://img.shields.io/badge/Follow-Coolapk-3DDC84?style=flat-square&logo=android&logoColor=white)](http://www.coolapk.com/u/28259173)
+> 本仓库的 `custom` 分支是基于上游 [Numbersf/MakeFontsGreatAgain](https://github.com/Numbersf/MakeFontsGreatAgain) 的个人维护分支，默认集成 **霞鹜文楷 Mono Nerd / 霞鹜臻楷** 主字体，并加入 Font Guard 只读挂载保护、原生英文字体智能劫持、Android 17 (PixelOS 17) 适配与自动化构建发版流程。
+
+[![Upstream Telegram](https://img.shields.io/badge/Upstream-Telegram-blue.svg?logo=telegram)](https://t.me/AndroidCoreLayer)
+[![Upstream Coolapk](https://img.shields.io/badge/Upstream-Coolapk-3DDC84?style=flat-square&logo=android&logoColor=white)](http://www.coolapk.com/u/28259173)
 
 ---
 
 > [!TIP]
-> 本模块通过联合多个字体([字体来源与许可](https://github.com/Numbersf/MakeFontsGreatAgain/blob/main/LICENSES.md))，实现对 `Unicode Latest` 已定义字符的完整字形覆盖，包括私用区和补充私用分区。
-> `Reserved` 符号以及私用区未定义符号，由 `ZUno-Number.ttf` 显示其编码信息。
+> 本模块保留上游 MFGA 的全字形补字与 Emoji 体系（[字体来源与许可](./LICENSES.md)），实现对 `Unicode Latest` 已定义字符的完整覆盖（含私用区与补充私用分区），`Reserved` 与未定义私用区符号由 `ZUno-Number.ttf` 显示编码信息。
 >
-> 普通用户只需要看 [快速开始](#quickstart)。
-> 想了解更多核心功能逻辑则可以看 [核心机制](#core)。
-> 想了解更多自定义规则则可以看 [自定义](#customize)。
+> 普通用户直接看 [本分支定制内容](#fork-changes) 与 [快速开始](#quickstart)。
+> 想了解核心机制可以看 [核心机制](#core)，想本地打包可以看 [本地与云端构建](#build)。
+
+<a id="fork-changes"></a>
+
+## 🎯 本分支定制内容
+
+- **主字体替换（`mfga_lxgw_wenkai_mono_nerd`）**：`200.ttf`、`300.ttf`、`400.ttf` 使用 `LXGWWenKaiMono Nerd Font`（Light / Regular / Medium），`700.ttf` 使用 `LXGWWenKaiMono` 西文加粗与霞鹜臻楷混合，并配齐西文/斜体/等宽母本（`Roboto-Regular.ttf`、`Roboto-Italic.ttf`、`DroidSansMono.ttf` 等）。
+- **Font Guard 只读 tmpfs 保护**：开机早期在 `/data/fonts/config` 与 `/data/fonts/files` 挂载只读空 `tmpfs`（配合 `sepolicy.rule` 与 `system_server` 命名空间核验），非破坏性阻断 GMS 字体下发，且与上游 WebUI 开关记忆 / 恢复 / 卸载还原完全联动。
+- **原生英文字体智能劫持与 Android 17 适配**：安装期自动匹配并替换 `/system`、`/product`、`/system_ext` 中的 `Roboto*`、`GoogleSans*`、`ProductSans*`、`Sys*`、`Inter*`、`DroidSans*`（跳过锁屏 `*Clock*` 字体，针对 KernelSU OverlayFS 规范分区路径并修复 SELinux 上下文，补齐 Android 17 `roboto` 家族别名）。
+- **旧版 ID 平滑迁移**：老版本 `MFGA_wenkai_mono_nerd` 用户直接覆盖刷入即可，安装脚本会自动标记移除旧模块并迁移 GMS 开关状态。
 
 <a id="features"></a>
 
@@ -219,8 +228,18 @@ Android Framework 根据调整量重新计算字体权重，而不是直接修�
 - 部分系统或应用仍调用系统字体，需要在系统设置中启用 Roboto 才能覆盖(如ColorOS 便签)
 - 建议以 **MFGA-SELFUSE** 版本作为基准
 
+<a id="build"></a>
+
+## 📦 本地与云端构建
+
+- **本地打包**：直接执行 `bash tools/build_module.sh`，脚本会优先读取 `custom_fonts/` 下的 7 个主字体（缺失时自动从本仓库 `font-assets` Pre-release 拉取缓存），自动拉取上游最新 `MFGA-*.zip` 作为底包，并在 `dist/` 下生成 `mfga_lxgw_wenkai_mono_nerd-<version>.zip`（也可通过 `UPSTREAM_ZIP=/path/to/MFGA.zip` 指定本地底包）。
+- **云端自动发版**：推送 `v*` 标签或在 GitHub Actions 手动运行 `Build and Release Module`，即可自动构建发布 Release 并同步更新 `custom` 分支的 `update.json` 与 `module.prop`。
+
 ## 鸣谢
 
+- [MakeFontsGreatAgain](https://github.com/Numbersf/MakeFontsGreatAgain)（咿云冷雨 / Numbersf）：上游 MFGA 模块框架、补字字体栈、WebUI 与 Xposed 兜底。
+- [LxgwWenKai](https://github.com/lxgw/LxgwWenKai) & [LxgwZhenKai](https://github.com/lxgw/LxgwZhenKai)（落霞孤鹜 lxgw）：霞鹜文楷与霞鹜臻楷开源字体。
+- [LxgwWenKaiNerdFont](https://github.com/Yikai-Liao/LxgwWenKaiNerdFont)（Yikai-Liao）：霞鹜文楷 Nerd Font 补丁版本。
 - [killgmsfont](https://github.com/MrCarb0n/killgmsfont)：GMSFD 的灵感。
 - [Unicodia](https://github.com/Mercury13/unicodia/tree/main/Fonts)：强大的 unicode encyclopedia。
 - [Plangothic_Project](https://github.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic_Project)：为中日韩统一表意文字扩展区补充字形。

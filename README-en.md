@@ -1,23 +1,32 @@
 [简体中文](README.md) | **`English`**
 
-<img src="https://raw.githubusercontent.com/Numbersf/MakeFontsGreatAgain/main/banner.png" alt="MFGA" width="100%"/>
+<img src="https://raw.githubusercontent.com/MinecraftTAO/MakeFontsGreatAgain/custom/banner.png" alt="MFGA LXGW WenKai Mono Nerd" width="100%"/>
 
-# MFGA
+# MFGA LXGW WenKai Mono Nerd
 
-**Make Fonts Great Again !**
+**Make Fonts Great Again ! — Custom LXGW WenKai Mono Nerd Edition**
 
-[![Channel](https://img.shields.io/badge/Follow-Telegram-blue.svg?logo=telegram)](https://t.me/AndroidCoreLayer)
-[![Coolapk](https://img.shields.io/badge/Follow-Coolapk-3DDC84?style=flat-square&logo=android&logoColor=white)](http://www.coolapk.com/u/28259173)
+> The `custom` branch of this repository is a customized fork of [Numbersf/MakeFontsGreatAgain](https://github.com/Numbersf/MakeFontsGreatAgain), bundling **LXGW WenKai Mono Nerd / LXGW ZhenKai** as the primary fonts along with read-only tmpfs Font Guard, smart Latin font hijacking, Android 17 (PixelOS 17) compatibility fixes, and automated local/CI packaging.
+
+[![Upstream Telegram](https://img.shields.io/badge/Upstream-Telegram-blue.svg?logo=telegram)](https://t.me/AndroidCoreLayer)
+[![Upstream Coolapk](https://img.shields.io/badge/Upstream-Coolapk-3DDC84?style=flat-square&logo=android&logoColor=white)](http://www.coolapk.com/u/28259173)
 
 ---
 
 > [!TIP]
-> By combining multiple fonts ([font sources and licenses](https://github.com/Numbersf/MakeFontsGreatAgain/blob/main/LICENSES.md)), this module provides complete glyph coverage of all characters defined in `Unicode Latest`, including the Private Use Area and Supplementary Private Use Areas.
-> `Reserved` symbols and undefined Private Use Area symbols are rendered by `ZUno-Number.ttf`, which displays their code points.
+> Retaining upstream MFGA's full Unicode fallback and emoji stack ([font sources and licenses](./LICENSES.md)), this module provides complete glyph coverage of `Unicode Latest` (including Private Use Areas), with `ZUno-Number.ttf` displaying code points for `Reserved` and unassigned PUA characters.
 >
-> Regular users only need to read [Quick Start](#quickstart).
-> To learn more about the core logic, see [Core Mechanisms](#core).
-> To learn more about custom rules, see [Customization](#customize).
+> Regular users can jump to [Custom Fork Highlights](#fork-changes) and [Quick Start](#quickstart).
+> To learn more about how it works, see [Core Mechanisms](#core) and [Building](#build).
+
+<a id="fork-changes"></a>
+
+## 🎯 Custom Fork Highlights
+
+- **LXGW WenKai Mono Nerd Primary Fonts (`mfga_lxgw_wenkai_mono_nerd`)**: `200.ttf`, `300.ttf`, and `400.ttf` use `LXGWWenKaiMono Nerd Font` (Light / Regular / Medium); `700.ttf` mixes bold `LXGWWenKaiMono` Latin glyphs with `LXGW ZhenKai`; includes matching Latin/italic/monospace masters (`Roboto-Regular.ttf`, `Roboto-Italic.ttf`, `DroidSansMono.ttf`, etc.).
+- **Non-destructive Font Guard**: Mounts empty read-only `tmpfs` overlays onto `/data/fonts/config` and `/data/fonts/files` during `post-fs-data` (with `sepolicy.rule` and `system_server` mount-namespace verification), blocking GMS font pushes without erasing underlying files while staying fully synced with the WebUI toggle and uninstall restore flow.
+- **Smart Latin Font Hijacking & Android 17 Fixes**: Automatically replaces system `Roboto*`, `GoogleSans*`, `ProductSans*`, `Sys*`, `Inter*`, and `DroidSans*` across `/system`, `/product`, and `/system_ext` at install time (skipping lockscreen `*Clock*` fonts, normalizing partition paths and SELinux contexts for KernelSU OverlayFS, and restoring the Android 17 `roboto` family alias).
+- **Smooth Legacy Migration**: Existing users of `MFGA_wenkai_mono_nerd` can flash directly over it; `customize.sh` automatically schedules removal of the old module ID and migrates the GMS toggle state.
 
 <a id="features"></a>
 
@@ -219,8 +228,18 @@ The module lets you replace the **main font** yourself. The main font handles En
 - Some systems or apps still use the system font; you need to enable Roboto in the system settings for it to take effect (e.g. ColorOS Notes)
 - It is recommended to use the **MFGA-SELFUSE** edition as the baseline
 
+<a id="build"></a>
+
+## 📦 Building (Local & CI)
+
+- **Local build**: Run `bash tools/build_module.sh`. It uses cached primary fonts from `custom_fonts/` (downloading any missing ones from the `font-assets` pre-release), fetches the latest upstream `MFGA-*.zip` base (or accepts `UPSTREAM_ZIP=/path/to/MFGA.zip`), and outputs `dist/mfga_lxgw_wenkai_mono_nerd-<version>.zip`.
+- **GitHub Actions release**: Push a `v*` tag or run the `Build and Release Module` workflow manually to build the zip, publish the GitHub Release, and automatically update `update.json` and `module.prop` on the `custom` branch.
+
 ## Credits
 
+- [MakeFontsGreatAgain](https://github.com/Numbersf/MakeFontsGreatAgain) (Numbersf / 咿云冷雨): Upstream MFGA module architecture, Unicode fallback stack, WebUI, and Xposed fallback.
+- [LxgwWenKai](https://github.com/lxgw/LxgwWenKai) & [LxgwZhenKai](https://github.com/lxgw/LxgwZhenKai) (lxgw / 落霞孤鹜): Open-source LXGW WenKai and LXGW ZhenKai fonts.
+- [LxgwWenKaiNerdFont](https://github.com/Yikai-Liao/LxgwWenKaiNerdFont) (Yikai-Liao): Nerd Font patched LXGW WenKai builds.
 - [killgmsfont](https://github.com/MrCarb0n/killgmsfont): The inspiration for GMSFD.
 - [Unicodia](https://github.com/Mercury13/unicodia/tree/main/Fonts): A powerful Unicode encyclopedia.
 - [Plangothic_Project](https://github.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic_Project): Supplies glyphs for the CJK Unified Ideographs extension blocks.
@@ -230,11 +249,11 @@ The module lets you replace the **main font** yourself. The main font handles En
 
 ## 📝 Changelog
 
-> For the full history, see the [full changelog](./docs/CHANGELOGALL-EN.md). Only recent highlights are kept here.
+> For the full history, see the [full changelog](./docs/CHANGELOG-EN.md). Only recent highlights are kept here.
 
 ### 17.1.2.12-18-alpha2(1717180006)
 
-| 类别 | 内容 |
+| Category | Content |
 |---|---|
 | Fonts | Synced fonts |
 | WebUI | Added primary font weight customization requires Android 12+ |
