@@ -155,7 +155,10 @@
 
 	<!-- 可变等宽字体调用 -->
     <family name="monospace">
-        <font weight="400" style="normal">DroidSansMono.ttf</font>
+        <font weight="200" style="normal">200.ttf</font>
+        <font weight="300" style="normal">300.ttf</font>
+        <font weight="400" style="normal">400.ttf</font>
+        <font weight="700" style="normal">700.ttf</font>
     </family>
     <!-- 可变等宽字体调用（终） -->
 

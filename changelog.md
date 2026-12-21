@@ -1,5 +1,8 @@
 ## 简体中文
 
+### v1.1.1 (versionCode: 5)
+- 1. `fonts.xml` 将 `monospace` 族由旧版 `DroidSansMono.ttf`（125KB 臻楷西文子集）切换为主字体 `200.ttf` / `300.ttf` / `400.ttf` / `700.ttf`，默认等宽直接启用完整的霞鹜文楷等宽 + Nerd Fonts 3.5.1 并支持多字重（含原生粗体 `700.ttf`），统一中英风格与行高度量
+
 ### v1.1.0 (versionCode: 4)
 - 1. `fonts.xml` 注册独立的 `LXGWWenKaiMono Nerd Font` 命名族及字重别名（300/400/500/700 精确对应 `postScriptName`），方便网页 CSS `font-family` / `local()` 及应用显式调用
 - 2. 新增粗体场景下的 Nerd Font 私用区图标兜底（置于 Emoji 与常规补字之后、编码框之前），避免粗体 Nerd 图标漏到编码框
@@ -22,6 +25,9 @@
 ---
 
 ## English
+
+### v1.1.1 (versionCode: 5)
+- 1. Updated the `monospace` family in `fonts.xml` from legacy `DroidSansMono.ttf` (125KB ZhenKai Latin subset) to primary fonts `200.ttf` / `300.ttf` / `400.ttf` / `700.ttf`, enabling full LXGW WenKai Mono + Nerd Fonts 3.5.1 with multi-weight support (including native bold `700.ttf`) and unified Latin/CJK metrics out of the box
 
 ### v1.1.0 (versionCode: 4)
 - 1. Registered standalone `LXGWWenKaiMono Nerd Font` named family and weight aliases (300/400/500/700 with exact `postScriptName`) in `fonts.xml` for reliable CSS `font-family` / `local()` matching
