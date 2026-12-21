@@ -1,7 +1,7 @@
 id=mfga_lxgw_wenkai_mono_nerd
 name=MFGA霞鹜文楷Mono Nerd
-version=v1.0.1
-versionCode=3
+version=v1.1.0
+versionCode=4
 author=MinecraftTAO, 咿云冷雨, 落霞孤鹜lxgw, Yikai-Liao
 description=撤销 GMS 字体提供程序，强制 Google 应用及其他应用使用系统自定义字体。支持 Android 9 ~ 17。要求 Magisk 28.0+ 或 KernelSU 11986+。请禁用默认卸载模块选项。200、300、400使用LXGWWenkaiMono Nerd，而700使用LXGWWenkaiMono西文的加粗和霞鹜臻楷的混合。
 minMagisk=28000
