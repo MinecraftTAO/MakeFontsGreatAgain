@@ -1,5 +1,11 @@
 ## 简体中文
 
+### v1.1.0 (versionCode: 4)
+- 1. `fonts.xml` 注册独立的 `LXGWWenKaiMono Nerd Font` 命名族及字重别名（300/400/500/700 精确对应 `postScriptName`），方便网页 CSS `font-family` / `local()` 及应用显式调用
+- 2. 新增粗体场景下的 Nerd Font 私用区图标兜底（置于 Emoji 与常规补字之后、编码框之前），避免粗体 Nerd 图标漏到编码框
+- 3. 替换全新设计的专属项目 Banner、WebUI 图标与 Xposed 模块图标
+- 4. 配套 `MFGA Xposed` 升级至 v1.6：移除 `LegacyEntry` 硬编码 7 应用白名单，新增 `Typeface.create(String, int)` 拦截以接管 `google-sans*` 等定制命名族，并将 Play 商店加入推荐作用域
+
 ### v1.0.1 (versionCode: 3)
 - 1. 修复 KernelSU `meta-overlayfs` 下 `customize.sh` 新生成文件（`/product/fonts/GoogleSans*` 等）残留 `adb_data_file` SELinux 标签的问题，安装末尾统一修正权限与 `u:object_r:system_file:s0`
 - 2. 英文字体劫持新增匹配 `ProductSans*.ttf` 并输出跨分区劫持日志
@@ -16,6 +22,12 @@
 ---
 
 ## English
+
+### v1.1.0 (versionCode: 4)
+- 1. Registered standalone `LXGWWenKaiMono Nerd Font` named family and weight aliases (300/400/500/700 with exact `postScriptName`) in `fonts.xml` for reliable CSS `font-family` / `local()` matching
+- 2. Added a Nerd Font PUA fallback for bold text after Emoji/supplementary fonts and before `ZUno-Number.ttf`
+- 3. Replaced project Banner, WebUI icon, and Xposed launcher icons with custom artwork
+- 4. Upgraded companion `MFGA Xposed` to v1.6: removed the hardcoded 7-app whitelist in `LegacyEntry`, hooked `Typeface.create(String, int)` for custom named families (`google-sans*`, etc.), and added Play Store to the default scope
 
 ### v1.0.1 (versionCode: 3)
 - 1. Fixed SELinux context (`adb_data_file` → `u:object_r:system_file:s0`) on files newly created during `customize.sh` (such as `/product/fonts/GoogleSans*`) under KernelSU `meta-overlayfs`
