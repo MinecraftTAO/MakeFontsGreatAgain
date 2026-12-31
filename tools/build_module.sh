@@ -97,6 +97,7 @@ download_file() {
 
 require_cmd curl
 require_cmd python3
+python3 -c 'import fontTools.ttLib' || die "Install fonttools: python3 -m pip install fonttools"
 
 [[ -f "$ROOT_DIR/module.prop" ]] || die "module.prop not found in $ROOT_DIR"
 
@@ -226,6 +227,15 @@ done
 for clone in "${ROBO_CLONES[@]}"; do
   cp -f "$CUSTOM_FONTS_DIR/Roboto-Regular.ttf" "$STAGE_DIR/system/fonts/$clone"
 done
+
+# Generate the modern config independently of the upstream base. Static faces
+# need no supportedAxes on either API; allow a dedicated modern source later.
+if [[ -f "$ROOT_DIR/font_fallback.xml" ]]; then
+  cp -f "$ROOT_DIR/font_fallback.xml" "$STAGE_DIR/font_fallback.xml"
+else
+  cp -f "$STAGE_DIR/fonts.xml" "$STAGE_DIR/font_fallback.xml"
+fi
+python3 tools/check_fonts.py "$STAGE_DIR"
 
 # Ensure sane permissions on binaries & fonts
 if [[ -d "$STAGE_DIR/bin" ]]; then

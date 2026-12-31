@@ -1,5 +1,11 @@
 ## 简体中文
 
+### v1.1.2 (versionCode: 6)
+- 1. 针对 Android 16 上 Gemini / GMS UI 的 `libminikin.so` 崩溃风险，移除静态 Roboto / RobotoFlex 的无效可变轴声明，改用静态字重与斜体映射；真机复测待确认
+- 2. 修正默认回退、衬线及中日韩字体族的缺失字重引用，统一映射至 `200.ttf` / `300.ttf` / `400.ttf` / `700.ttf`，清理失效的 ZDigit 和旧版 Emoji 引用
+- 3. 安装时保留 ROM 定制配置中声明可变轴的整族字体，继续替换普通静态 Google 字体；部分 Google 界面会保留原生西文字形
+- 4. 分开安装 `fonts.xml` 与 `font_fallback.xml`，本地及 GitHub Actions 打包前检查主字体文件和 `fvar` 轴
+
 ### v1.1.1 (versionCode: 5)
 - 1. `fonts.xml` 将 `monospace` 族由旧版 `DroidSansMono.ttf`（125KB 臻楷西文子集）切换为主字体 `200.ttf` / `300.ttf` / `400.ttf` / `700.ttf`，默认等宽直接启用完整的霞鹜文楷等宽 + Nerd Fonts 3.5.1 并支持多字重（含原生粗体 `700.ttf`），统一中英风格与行高度量
 
@@ -25,6 +31,12 @@
 ---
 
 ## English
+
+### v1.1.2 (versionCode: 6)
+- 1. Removed invalid variation settings from static Roboto / RobotoFlex faces and used static weight and italic mappings to mitigate Android 16 `libminikin.so` crashes in Gemini and GMS UI. On-device confirmation is pending
+- 2. Mapped missing weights in default, serif and CJK families to `200.ttf` / `300.ttf` / `400.ttf` / `700.ttf` and removed stale ZDigit and legacy Emoji references
+- 3. Preserved entire families with axis declarations in ROM customization files. Ordinary static Google fonts are still replaced, but some Google screens may retain native Latin glyphs
+- 4. Installed `fonts.xml` and `font_fallback.xml` separately and added primary font and `fvar` checks to local and GitHub Actions builds
 
 ### v1.1.1 (versionCode: 5)
 - 1. Updated the `monospace` family in `fonts.xml` from legacy `DroidSansMono.ttf` (125KB ZhenKai Latin subset) to primary fonts `200.ttf` / `300.ttf` / `400.ttf` / `700.ttf`, enabling full LXGW WenKai Mono + Nerd Fonts 3.5.1 with multi-weight support (including native bold `700.ttf`) and unified Latin/CJK metrics out of the box

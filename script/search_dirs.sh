@@ -75,7 +75,7 @@ handle_file() {
     SRC="$SRC_FONT_XML"
   fi
 
-  cp -f "$SRC" "$MODPATH/system/$MOD_SUBDIR/$FILE_NAME"
+  cp -f "$SRC" "$MODPATH/system/$MOD_SUBDIR/$FILE_NAME" || abort "Cannot install $FILE_NAME"
 
   if is_whitelisted "$FILE_NAME"; then
     ui_print "$FONT_ALLOWED $FILE_NAME"

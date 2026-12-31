@@ -7,4 +7,4 @@ fallback:
     - fonts_customization.xml
 
   reverse:
-   # - font_fallback.xml
+    - font_fallback.xml

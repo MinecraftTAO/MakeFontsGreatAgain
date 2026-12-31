@@ -25,7 +25,7 @@
 
 - **LXGW WenKai Mono Nerd Primary Fonts (`mfga_lxgw_wenkai_mono_nerd`)**: `200.ttf`, `300.ttf`, and `400.ttf` use `LXGWWenKaiMono Nerd Font` (Light / Regular / Medium); `700.ttf` mixes bold `LXGWWenKaiMono` Latin glyphs with `LXGW ZhenKai`; includes matching Latin/italic/monospace masters (`Roboto-Regular.ttf`, `Roboto-Italic.ttf`, `DroidSansMono.ttf`, etc.).
 - **Non-destructive Font Guard**: Mounts empty read-only `tmpfs` overlays onto `/data/fonts/config` and `/data/fonts/files` during `post-fs-data` (with `sepolicy.rule` and `system_server` mount-namespace verification), blocking GMS font pushes without erasing underlying files while staying fully synced with the WebUI toggle and uninstall restore flow.
-- **Smart Latin Font Hijacking & Android 17 Fixes**: Automatically replaces system `Roboto*`, `GoogleSans*`, `ProductSans*`, `Sys*`, `Inter*`, and `DroidSans*` across `/system`, `/product`, and `/system_ext` at install time (skipping lockscreen `*Clock*` fonts, normalizing partition paths and SELinux contexts for KernelSU OverlayFS, and restoring the Android 17 `roboto` family alias).
+- **Smart Latin Font Hijacking & Android 17 Fixes**: Automatically replaces system `Roboto*`, `GoogleSans*`, `ProductSans*`, `Sys*`, `Inter*`, and `DroidSans*` across `/system`, `/product`, and `/system_ext` at install time (skipping lockscreen `*Clock*` fonts and entire families with axis declarations in product/system_ext customization XML, so some Google screens retain ROM glyphs, normalizing partition paths and SELinux contexts for KernelSU OverlayFS, and restoring the Android 17 `roboto` family alias).
 - **Smooth Legacy Migration**: Existing users of `MFGA_wenkai_mono_nerd` can flash directly over it; `customize.sh` automatically schedules removal of the old module ID and migrates the GMS toggle state.
 
 <a id="features"></a>
@@ -148,7 +148,7 @@ Assign a fixed color to the glyph of a specified Unicode character. The change i
 
 ### 5. Automatic Font Config Detection <a id="xml"></a>
 
-Per-device `font*.xml` files are no longer bundled. Only `fonts.xml` in the module root is kept as the copy source; `search_dirs.sh` searches the system for the config files' paths and file names, then copies accordingly.
+`search_dirs.sh` replaces existing configs only. Legacy `fonts.xml` forbids `supportedAxes`. Android 15+ `font_fallback.xml` is installed by name via `reverse`. Unless a dedicated modern source exists, the build copies the static legacy config, so identical hashes are expected. Before packaging, `tools/check_fonts.py` checks primary files and `fvar` axes of bundled fonts. ROM-specific fallbacks remain device-provided.
 
 | Feature | How to Control |
 |---|---|
@@ -232,7 +232,7 @@ The module lets you replace the **main font** yourself. The main font handles En
 
 ## 📦 Building (Local & CI)
 
-- **Local build**: Run `bash tools/build_module.sh`. It uses cached primary fonts from `custom_fonts/` (downloading any missing ones from the `font-assets` pre-release), fetches the latest upstream `MFGA-*.zip` base (or accepts `UPSTREAM_ZIP=/path/to/MFGA.zip`), and outputs `dist/mfga_lxgw_wenkai_mono_nerd-<version>.zip`.
+- **Local build**: Install `python3 -m pip install fonttools`, then run `bash tools/build_module.sh`. It uses cached primary fonts from `custom_fonts/` (downloading any missing ones from the `font-assets` pre-release), fetches the latest upstream `MFGA-*.zip` base (or accepts `UPSTREAM_ZIP=/path/to/MFGA.zip`), and outputs `dist/mfga_lxgw_wenkai_mono_nerd-<version>.zip`.
 - **GitHub Actions release**: Push a `v*` tag or run the `Build and Release Module` workflow manually to build the zip, publish the GitHub Release, and automatically update `update.json` and `module.prop` on the `custom` branch.
 
 ## Credits

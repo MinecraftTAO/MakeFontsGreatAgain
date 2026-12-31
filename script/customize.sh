@@ -93,6 +93,27 @@ FONT_700="$MODPATH/system/fonts/700.ttf"
 FONT_LATIN_REG="$MODPATH/system/fonts/Roboto-Regular.ttf"
 FONT_LATIN_ITAL="$MODPATH/system/fonts/Roboto-Italic.ttf"
 
+# ROM 定制 XML 不由模块重写。保护有轴声明的整个族（含静态兄弟），
+# 避免只替换部分成员。按标签分段，兼容跨行标签和压缩 XML。
+PROTECTED_FONTS=""
+for config in /product/etc/fonts_customization.xml /system/product/etc/fonts_customization.xml \
+              /system_ext/etc/fonts_customization.xml /system/system_ext/etc/fonts_customization.xml; do
+  [ -f "$config" ] || continue
+  protected=$(awk '
+    BEGIN { RS = "<" }
+    /^family[[:space:]>]/ { names = ""; variable = 0 }
+    /^font[[:space:]>]/ {
+      if ($0 ~ /supportedAxes[[:space:]]*=/) variable = 1
+      sub(/^[^>]*>/, "")
+      gsub(/[[:space:]]/, "")
+      if (length($0)) names = names " " $0
+    }
+    /^axis[[:space:]>]/ { variable = 1 }
+    /^\/family[[:space:]>]/ && variable { printf "%s", names }
+  ' "$config") || abort "Cannot inspect $config"
+  PROTECTED_FONTS="$PROTECTED_FONTS $protected"
+done
+
 # 遍历系统可能存放字体的所有挂载点（统一规范落盘到 $MODPATH/system/... 下，避免 KernelSU OverlayFS 挂载与 SELinux 上下文异常）
 for FONT_DIR in /system/fonts /product/fonts /system/product/fonts /system_ext/fonts /system/system_ext/fonts; do
   if [ -d "$FONT_DIR" ]; then
@@ -119,6 +140,17 @@ for FONT_DIR in /system/fonts /product/fonts /system/product/fonts /system_ext/f
         # 跳过锁屏时钟专用可变字体（如 GoogleSansClock / GoogleSansFlexClock），避免破坏锁屏时钟渲染
         if echo "$FNAME" | grep -qi "clock"; then
           continue
+        fi
+
+        # /system/fonts 使用本模块的静态 XML；其他分区保留 ROM 的轴契约。
+        if [ "$SAME_PARTITION" -eq 0 ]; then
+          case " $PROTECTED_FONTS " in
+            *" $FNAME "*)
+              rm -f "$MOD_FONT_DIR/$FNAME" || abort "Cannot preserve $FNAME"
+              ui_print "  -> 保留 ROM 可变字体族: $FNAME"
+              continue
+              ;;
+          esac
         fi
 
         # 如果已经在模块里放了这个文件（比如单独修改好的 RobotoFlex-Regular.ttf），

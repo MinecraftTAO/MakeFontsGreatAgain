@@ -68,6 +68,9 @@ jobs:
           echo "upstream_tag=$INPUT_UPSTREAM_TAG" >> "$GITHUB_OUTPUT"
           echo "Resolved release: version=$VER, versionCode=$VCODE"
 
+      - name: Install font validator dependency
+        run: python3 -m pip install fonttools
+
       - name: Build module zip
         id: build
         env:
@@ -90,10 +93,18 @@ jobs:
           SHA256: ${{ steps.build.outputs.sha256 }}
         run: |
           set -euo pipefail
+          CHANGES=$(awk -v ver="$VER" '
+            /^## / { lang = $0; show = 0; next }
+            /^### / { show = ($2 == ver); if (show) print lang "\n"; next }
+            /^---/ { show = 0 }
+            show { print }
+          ' changelog.md)
           NOTES=$(cat <<EOF
           - Version: \`${VER}\` (\`versionCode=${VCODE}\`)
           - Upstream base: \`${UPSTREAM_ASSET}\`
           - SHA256 (\`${ZIP_NAME}\`): \`${SHA256}\`
+
+          ${CHANGES}
           EOF
           )
           if gh release view "$VER" >/dev/null 2>&1; then
