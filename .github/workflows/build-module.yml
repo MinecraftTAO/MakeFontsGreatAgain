@@ -82,6 +82,11 @@ jobs:
           chmod +x tools/build_module.sh
           bash tools/build_module.sh
 
+      - name: Test Android 14 and 16 font installation
+        env:
+          ZIP_PATH: ${{ steps.build.outputs.zip_path }}
+        run: python3 tools/test_font_install.py "$ZIP_PATH"
+
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,5 +1,10 @@
 ## 简体中文
 
+### v1.1.3 (versionCode: 7)
+- 1. 针对 Android 16 上 Gemini 对话及 GMS UI 的 `libminikin.so` 崩溃，安装时按字体族及 `fallbackFor` 检查真实 `fvar` 轴。Noto 可变 Regular 与静态 Bold 混用时，改用同一可变字体提供 400/700，纯静态组合保持不变
+- 2. 恢复 GoogleSans、GoogleSansFlex 和 InterVariable 等西文与数字替换，按 ROM 定制族统一处理常规和斜体成员，保留锁屏时钟关联族
+- 3. 新增 `font-families.log` 安装日志与 Android 14/16 模拟安装回归测试。更新 ROM 字体后请重装模块；Gemini 真机复测待确认
+
 ### v1.1.2 (versionCode: 6)
 - 1. 针对 Android 16 上 Gemini / GMS UI 的 `libminikin.so` 崩溃风险，移除静态 Roboto / RobotoFlex 的无效可变轴声明，改用静态字重与斜体映射；真机复测待确认
 - 2. 修正默认回退、衬线及中日韩字体族的缺失字重引用，统一映射至 `200.ttf` / `300.ttf` / `400.ttf` / `700.ttf`，清理失效的 ZDigit 和旧版 Emoji 引用
@@ -31,6 +36,11 @@
 ---
 
 ## English
+
+### v1.1.3 (versionCode: 7)
+- 1. Mitigated Android 16 `libminikin.so` crashes in Gemini conversations and GMS UI by checking actual `fvar` axes per family and `fallbackFor` at install time. Mixed Noto variable Regular and static Bold pairs now use one variable face at 400/700. All-static pairs remain unchanged
+- 2. Restored Latin and digit replacement for GoogleSans, GoogleSansFlex and InterVariable. Regular and italic faces are handled together, excluding families linked to lockscreen clocks
+- 3. Added `font-families.log` and simulated Android 14/16 installation tests. Reinstall after ROM font updates. On-device Gemini confirmation is pending
 
 ### v1.1.2 (versionCode: 6)
 - 1. Removed invalid variation settings from static Roboto / RobotoFlex faces and used static weight and italic mappings to mitigate Android 16 `libminikin.so` crashes in Gemini and GMS UI. On-device confirmation is pending

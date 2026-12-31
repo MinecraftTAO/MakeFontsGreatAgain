@@ -36,6 +36,7 @@ ROBO_CLONES=(
 RUNTIME_SCRIPTS=(
   "action.sh"
   "customize.sh"
+  "font_families.awk"
   "font_guard.sh"
   "post-fs-data.sh"
   "recolor_glyph.sh"

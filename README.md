@@ -25,7 +25,7 @@
 
 - **主字体替换（`mfga_lxgw_wenkai_mono_nerd`）**：`200.ttf`、`300.ttf`、`400.ttf` 使用 `LXGWWenKaiMono Nerd Font`（Light / Regular / Medium），`700.ttf` 使用 `LXGWWenKaiMono` 西文加粗与霞鹜臻楷混合，并配齐西文/斜体/等宽母本（`Roboto-Regular.ttf`、`Roboto-Italic.ttf`、`DroidSansMono.ttf` 等）。
 - **Font Guard 只读 tmpfs 保护**：开机早期在 `/data/fonts/config` 与 `/data/fonts/files` 挂载只读空 `tmpfs`（配合 `sepolicy.rule` 与 `system_server` 命名空间核验），非破坏性阻断 GMS 字体下发，且与上游 WebUI 开关记忆 / 恢复 / 卸载还原完全联动。
-- **原生英文字体智能劫持与 Android 17 适配**：安装期自动匹配并替换 `/system`、`/product`、`/system_ext` 中的 `Roboto*`、`GoogleSans*`、`ProductSans*`、`Sys*`、`Inter*`、`DroidSans*`（跳过锁屏 `*Clock*` 字体及 product/system_ext 定制 XML 中声明轴的整族字体，部分 Google 界面会保留 ROM 字形，针对 KernelSU OverlayFS 规范分区路径并修复 SELinux 上下文，补齐 Android 17 `roboto` 家族别名）。
+- **原生英文字体智能劫持与 Android 17 适配**：安装期自动匹配并替换 `/system`、`/product`、`/system_ext` 中的 `Roboto*`、`GoogleSans*`、`ProductSans*`、`Sys*`、`Inter*`、`DroidSans*`（按 ROM 定制族统一替换西文与数字，跳过锁屏 `*Clock*` 关联族，针对 KernelSU OverlayFS 规范分区路径并修复 SELinux 上下文，补齐 Android 17 `roboto` 家族别名）。
 - **旧版 ID 平滑迁移**：老版本 `MFGA_wenkai_mono_nerd` 用户直接覆盖刷入即可，安装脚本会自动标记移除旧模块并迁移 GMS 开关状态。
 
 <a id="features"></a>
@@ -149,6 +149,8 @@ U+XXXX;#RRGGBB
 ### 5. 自动获取字体配置 <a id="xml"></a>
 
 `search_dirs.sh` 只替换设备上已有的配置。旧版 `fonts.xml` 禁止 `supportedAxes`；Android 15+ 的 `font_fallback.xml` 通过 `reverse` 同名安装。构建时如无独立的 `font_fallback.xml` 源文件，默认从静态 `fonts.xml` 生成，两者哈希相同是正常的。`tools/check_fonts.py` 在压缩前检查主字体文件和打包字体的 `fvar` 轴。ROM 专属回退字体仍由设备提供。
+
+安装时按目标机实际 SFNT 表目录和 `fvar` 轴检查同族同 `fallbackFor` 的字体。若 Regular 支持 `wght` 而 Bold 为静态，则由 Regular 提供 400/700；纯静态组合保持不变。无法配对时仅保留同一轴集合，详情见模块根目录 `font-families.log`。ROM 更新字体后请重装模块。
 
 | 功能 | 控制方式 |
 |---|---|

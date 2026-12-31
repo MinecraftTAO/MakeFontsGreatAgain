@@ -93,69 +93,40 @@ FONT_700="$MODPATH/system/fonts/700.ttf"
 FONT_LATIN_REG="$MODPATH/system/fonts/Roboto-Regular.ttf"
 FONT_LATIN_ITAL="$MODPATH/system/fonts/Roboto-Italic.ttf"
 
-# ROM 定制 XML 不由模块重写。保护有轴声明的整个族（含静态兄弟），
-# 避免只替换部分成员。按标签分段，兼容跨行标签和压缩 XML。
-PROTECTED_FONTS=""
-for config in /product/etc/fonts_customization.xml /system/product/etc/fonts_customization.xml \
-              /system_ext/etc/fonts_customization.xml /system/system_ext/etc/fonts_customization.xml; do
-  [ -f "$config" ] || continue
-  protected=$(awk '
-    BEGIN { RS = "<" }
-    /^family[[:space:]>]/ { names = ""; variable = 0 }
-    /^font[[:space:]>]/ {
-      if ($0 ~ /supportedAxes[[:space:]]*=/) variable = 1
-      sub(/^[^>]*>/, "")
-      gsub(/[[:space:]]/, "")
-      if (length($0)) names = names " " $0
-    }
-    /^axis[[:space:]>]/ { variable = 1 }
-    /^\/family[[:space:]>]/ && variable { printf "%s", names }
-  ' "$config") || abort "Cannot inspect $config"
-  PROTECTED_FONTS="$PROTECTED_FONTS $protected"
-done
-
 # 遍历系统可能存放字体的所有挂载点（统一规范落盘到 $MODPATH/system/... 下，避免 KernelSU OverlayFS 挂载与 SELinux 上下文异常）
-for FONT_DIR in /system/fonts /product/fonts /system/product/fonts /system_ext/fonts /system/system_ext/fonts; do
+for partition in system product system_ext; do
+  FONT_DIR="/$partition/fonts"
+  if [ "$partition" = system ]; then
+    MOD_FONT_DIR="$MODPATH/system/fonts"
+    SAME_PARTITION=1
+  else
+    [ -d "$FONT_DIR" ] || FONT_DIR="/system/$partition/fonts"
+    MOD_FONT_DIR="$MODPATH/system/$partition/fonts"
+    SAME_PARTITION=0
+  fi
   if [ -d "$FONT_DIR" ]; then
-    case "$FONT_DIR" in
-      /system/fonts)
-        MOD_FONT_DIR="$MODPATH/system/fonts"
-        SAME_PARTITION=1
-        ;;
-      /system/*)
-        MOD_FONT_DIR="$MODPATH${FONT_DIR}"
-        SAME_PARTITION=0
-        ;;
-      *)
-        MOD_FONT_DIR="$MODPATH/system${FONT_DIR}"
-        SAME_PARTITION=0
-        ;;
-    esac
-
-    # 扫描包含 Roboto, GoogleSans, ProductSans, Sys, Inter, DroidSans 等常见的英文/数字相关字体
-    for f in "$FONT_DIR"/Roboto*.ttf "$FONT_DIR"/GoogleSans*.ttf "$FONT_DIR"/ProductSans*.ttf "$FONT_DIR"/Sys*.ttf "$FONT_DIR"/Inter*.ttf "$FONT_DIR"/DroidSans*.ttf; do
+    # 扩展到同族的其他文件名。锁屏/无法安全覆盖的集合则整族跳过。
+    PLAN=""
+    CONFIG="${FONT_DIR%/fonts}/etc/fonts_customization.xml"
+    [ -f "$CONFIG" ] || CONFIG="/system/$partition/etc/fonts_customization.xml"
+    if [ "$SAME_PARTITION" -eq 0 ] && [ -f "$CONFIG" ]; then
+      PLAN=$(LC_ALL=C awk -v mode=plan -f "$MODPATH/font_families.awk" "$CONFIG") || abort "Cannot inspect $CONFIG"
+    fi
+    for f in "$FONT_DIR"/*.ttf "$FONT_DIR"/*.otf; do
       if [ -f "$f" ]; then
-        FNAME=$(basename "$f")
+        FNAME=${f##*/}
+        case " $PLAN " in
+          *" -$FNAME "*) continue ;;
+          *" +$FNAME "*) ;;
+          *) case "$FNAME" in
+               Roboto*.ttf|GoogleSans*.ttf|ProductSans*.ttf|Sys*.ttf|Inter*.ttf|DroidSans*.ttf) ;;
+               *) continue ;;
+             esac ;;
+        esac
+        case "$FNAME" in *[Cc][Ll][Oo][Cc][Kk]*) continue ;; esac
 
-        # 跳过锁屏时钟专用可变字体（如 GoogleSansClock / GoogleSansFlexClock），避免破坏锁屏时钟渲染
-        if echo "$FNAME" | grep -qi "clock"; then
-          continue
-        fi
-
-        # /system/fonts 使用本模块的静态 XML；其他分区保留 ROM 的轴契约。
-        if [ "$SAME_PARTITION" -eq 0 ]; then
-          case " $PROTECTED_FONTS " in
-            *" $FNAME "*)
-              rm -f "$MOD_FONT_DIR/$FNAME" || abort "Cannot preserve $FNAME"
-              ui_print "  -> 保留 ROM 可变字体族: $FNAME"
-              continue
-              ;;
-          esac
-        fi
-
-        # 如果已经在模块里放了这个文件（比如单独修改好的 RobotoFlex-Regular.ttf），
-        # 则直接跳过，绝不覆盖！
-        if [ -f "$MOD_FONT_DIR/$FNAME" ]; then
+        # 保留 system 预置母本，product/system_ext 则按整族计划统一替换。
+        if [ "$SAME_PARTITION" -eq 1 ] && [ -f "$MOD_FONT_DIR/$FNAME" ]; then
           continue
         fi
 
@@ -179,7 +150,7 @@ for FONT_DIR in /system/fonts /product/fonts /system/product/fonts /system_ext/f
           elif [ -f "$FONT_400" ]; then
             TARGET_FONT="$FONT_400"
           fi
-        elif echo "$FNAME" | grep -qiE "^(GoogleSans|ProductSans)"; then
+        elif echo "$FNAME" | grep -qiE "^(GoogleSans|ProductSans|InterVariable)"; then
           # GoogleSans / GoogleSansFlex / ProductSans（Pixel / PixelOS / AOSP fonts_customization.xml）：
           # 优先使用轻量西文母本（~241KB，无 CJK 与 U+E000 冲突），英文走霞鹜文楷，中文按回退链正常区分 200/300/400/700 字重
           if [ -f "$FONT_LATIN_REG" ]; then
@@ -193,20 +164,39 @@ for FONT_DIR in /system/fonts /product/fonts /system/product/fonts /system_ext/f
         fi
 
         # 同分区 (/system/fonts) 使用硬链接零体积替换；跨分区 (/product, /system_ext) 使用独立副本，避免 OverlayFS 跨挂载点共享 inode
-        if [ -f "$TARGET_FONT" ]; then
-          if [ "$SAME_PARTITION" -eq 1 ]; then
-            ln "$TARGET_FONT" "$MOD_FONT_DIR/$FNAME" 2>/dev/null || cp -f "$TARGET_FONT" "$MOD_FONT_DIR/$FNAME"
-          else
-            cp -f "$TARGET_FONT" "$MOD_FONT_DIR/$FNAME"
-            ui_print "  -> 劫持 ${FONT_DIR}/${FNAME} ($(basename "$TARGET_FONT"))"
-          fi
-          chmod 0644 "$MOD_FONT_DIR/$FNAME" 2>/dev/null
+        [ -s "$TARGET_FONT" ] || abort "Missing $TARGET_FONT"
+        if [ "$SAME_PARTITION" -eq 1 ]; then
+          ln "$TARGET_FONT" "$MOD_FONT_DIR/$FNAME" 2>/dev/null ||
+            cp -f "$TARGET_FONT" "$MOD_FONT_DIR/$FNAME" || abort "Cannot replace $FNAME"
+        else
+          cp -f "$TARGET_FONT" "$MOD_FONT_DIR/$FNAME" || abort "Cannot replace $FNAME"
+          ui_print "  -> 劫持 ${FONT_DIR}/${FNAME} ($(basename "$TARGET_FONT"))"
         fi
+        chmod 0644 "$MOD_FONT_DIR/$FNAME" || abort "Cannot chmod $FNAME"
 
       fi
     done
   fi
 done
+
+# 按最终挂载视图检查：模块母本优先，ROM 补字由 /system/fonts 提供。
+FONT_MANIFEST="$MODPATH/.font-paths"
+FONT_LOG="$MODPATH/font-families.log"
+: > "$FONT_LOG" || abort "Cannot create font log"
+for f in /system/fonts/* "$MODPATH"/system/fonts/*; do
+  [ ! -f "$f" ] || printf '%s\n' "$f"
+done > "$FONT_MANIFEST" || abort "Cannot list fonts"
+for etc in "$MODPATH/system/etc" "$MODPATH/system/product/etc" "$MODPATH/system/system_ext/etc"; do
+  for xml in "$etc/fonts.xml" "$etc/font_fallback.xml"; do
+    [ -f "$xml" ] || continue
+    echo "[$xml]" >> "$FONT_LOG"
+    LC_ALL=C awk -v mode=repair -v manifest="$FONT_MANIFEST" -v logpath="$FONT_LOG" \
+      -f "$MODPATH/font_families.awk" "$xml" > "$xml.tmp" &&
+      [ -s "$xml.tmp" ] && mv -f "$xml.tmp" "$xml" || abort "Cannot repair $xml"
+  done
+done
+rm -f "$FONT_MANIFEST"
+while IFS= read -r line; do ui_print "  -> $line"; done < "$FONT_LOG"
 
 # 修正 search_dirs.sh 与英文字体劫持在 customize.sh 中新创建目录/文件的 SELinux 上下文与权限：
 # KernelSU 的 installer.sh 在执行 customize.sh 之前就已跑完默认 set_perm_recursive，
