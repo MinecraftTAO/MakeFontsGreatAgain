@@ -6,7 +6,7 @@ MODPATH=${0%/*}
 STATE_DIR="/data/adb/mfga_lxgw_wenkai_mono_nerd"
 USER_OFF="$STATE_DIR/gms_user_off"
 
-# Keep only the current boot's diagnostics; never erase underlying fonts when guard succeeds.
+# Keep only the current boot's diagnostics; never erase underlying fonts on guard failure.
 : > "$FONT_GUARD_LOG"
 
 if [ -f "$USER_OFF" ]; then
@@ -16,24 +16,9 @@ fi
 
 font_guard_log "Font guard: starting; mount namespace $(readlink /proc/self/ns/mnt)"
 
-purge_unmounted_contents() {
-  # Fallback only when read-only tmpfs guard cannot be mounted on this ROM:
-  # purge cached files early (before FontManagerService starts), preserving config/files dirs.
-  for sub in /data/fonts/config /data/fonts/files; do
-    if [ -d "$sub" ] && [ ! -L "$sub" ]; then
-      if [ -r /proc/self/mountinfo ] && font_guard_has_mount_tree /proc/self/mountinfo "$sub"; then
-        continue
-      fi
-      find "$sub" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null
-    fi
-  done
-  font_guard_log "Fallback: purged cached files inside /data/fonts/{config,files} (preserved mountpoint dirs)"
-}
-
 for dir in /data/fonts /data/fonts/config /data/fonts/files; do
   if [ -L "$dir" ] || [ ! -d "$dir" ]; then
     font_guard_log "WARN: missing or unsafe directory: $dir; skipping tmpfs guard"
-    purge_unmounted_contents
     exit 0
   fi
 done
@@ -102,38 +87,32 @@ rollback_guard() {
 }
 
 if ! inspect_dir_spec /data/fonts/config; then
-  purge_unmounted_contents
   exit 0
 fi
 CFG_CTX="$SPEC_CTX"; CFG_UID="$SPEC_UID"; CFG_GID="$SPEC_GID"; CFG_MODE="$SPEC_MODE"
 
 if ! inspect_dir_spec /data/fonts/files; then
-  purge_unmounted_contents
   exit 0
 fi
 FILES_CTX="$SPEC_CTX"; FILES_UID="$SPEC_UID"; FILES_GID="$SPEC_GID"; FILES_MODE="$SPEC_MODE"
 
 if ! mount_guard /data/fonts/config "$CFG_CTX" "$CFG_UID" "$CFG_GID" "$CFG_MODE"; then
-  purge_unmounted_contents
   exit 0
 fi
 if ! font_guard_is_ro_tmpfs /proc/self/mountinfo /data/fonts/config; then
   font_guard_log "WARN: config mount is not a read-only tmpfs"
   rollback_guard /data/fonts/config
-  purge_unmounted_contents
   exit 0
 fi
 
 if ! mount_guard /data/fonts/files "$FILES_CTX" "$FILES_UID" "$FILES_GID" "$FILES_MODE"; then
   rollback_guard /data/fonts/config
-  purge_unmounted_contents
   exit 0
 fi
 if ! font_guard_is_ro_tmpfs /proc/self/mountinfo /data/fonts/files; then
   font_guard_log "WARN: files mount is not a read-only tmpfs"
   rollback_guard /data/fonts/files
   rollback_guard /data/fonts/config
-  purge_unmounted_contents
   exit 0
 fi
 

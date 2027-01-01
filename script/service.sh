@@ -51,28 +51,29 @@ if [ ! -f "$USER_OFF" ]; then
 
     apply_block() {
       n=0
-      while [ $n -lt 10 ]; do
+      while [ "$n" -lt "$1" ]; do
+        [ ! -f "$USER_OFF" ] || return 0
         n=$((n + 1))
-        out=$(MODE=web sh "$MODDIR/action.sh" block 2>&1); rc=$?
+        out=$(MFGA_BOOT=1 MODE=web sh "$MODDIR/action.sh" block 2>&1); rc=$?
         if [ "$rc" -eq 0 ] && [ "$(sh "$MODDIR/action.sh" status 2>/dev/null)" = "1" ]; then
           mlog "service: block ok (try $n)"
           return 0
         fi
         mlog "service: block failed rc=$rc (try $n): $(echo "$out" | tail -n 2 | tr '\n' ' ')"
-        sleep 6
+        [ "$n" -ge "$1" ] || sleep 6
       done
       return 1
     }
 
-    apply_block || mlog "service: gave up applying block"
-
-    for w in 60 120; do
-      sleep "$w"
-      [ ! -f "$USER_OFF" ] && [ -f "$FLAG" ] || break
-      if [ "$(sh "$MODDIR/action.sh" status 2>/dev/null)" != "1" ]; then
-        mlog "service: recheck found block lost, re-applying"
-        apply_block
+    if apply_block 3; then
+      sleep 60
+      if [ ! -f "$USER_OFF" ] && [ -f "$FLAG" ] &&
+         [ "$(sh "$MODDIR/action.sh" status 2>/dev/null)" != "1" ]; then
+        mlog "service: recheck found block lost, re-applying once"
+        apply_block 1 || mlog "service: re-apply failed"
       fi
-    done
+    else
+      mlog "service: gave up applying block"
+    fi
   ) </dev/null >/dev/null 2>&1 &
 fi

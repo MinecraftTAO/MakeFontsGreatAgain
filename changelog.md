@@ -1,5 +1,12 @@
 ## 简体中文
 
+### v1.2.0 (versionCode: 8)
+- 1. **升级前请先在 Root 管理器中禁用或卸载旧版及同类字体模块，重启一次后再刷入。** 安装器检测到旧字重文件仍在挂载时会中止，避免误判原厂字体和配置
+- 2. ColorOS、Flyme 仅在可识别的主 `zh-Hans` 族前插入中文多字重，保留原厂回退链和厂商节点。跳过未知 XML，移除旧版黑白名单配置，详情见 `font-families.log`
+- 3. GoogleSansFlex、RobotoFlex、InterVariable 等单字面可变字体按需替换为轻量静态西文母本，保留 Roboto 斜体。仅对不小于 2 MiB 的 `Sys*` 使用中文母本；跳过 TTC、非零索引、异常字体及锁屏时钟关联族
+- 4. Font Guard 挂载失败时不再清空 `/data/fonts`，减少开机 GMS 屏蔽重试及复检。扩充 Android 14/16 模拟安装测试
+- 5. **兼容性提示**：中文和补字仍依赖模块挂载，应用看不到模块字体时仍可能缺字或闪退
+
 ### v1.1.3 (versionCode: 7)
 - 1. 针对 Android 16 上 Gemini 对话及 GMS UI 的 `libminikin.so` 崩溃，安装时按字体族及 `fallbackFor` 检查真实 `fvar` 轴。Noto 可变 Regular 与静态 Bold 混用时，改用同一可变字体提供 400/700，纯静态组合保持不变
 - 2. 恢复 GoogleSans、GoogleSansFlex 和 InterVariable 等西文与数字替换，按 ROM 定制族统一处理常规和斜体成员，保留锁屏时钟关联族
@@ -36,6 +43,13 @@
 ---
 
 ## English
+
+### v1.2.0 (versionCode: 8)
+- 1. **Before upgrading, disable or uninstall the previous version and any conflicting font modules in your root manager, then reboot once before flashing.** Installation stops if old weight files are still visible, so they are not mistaken for ROM fonts
+- 2. On ColorOS and Flyme, insert Chinese weights only before a recognized primary `zh-Hans` family, preserving OEM nodes and fallbacks. Skip unknown XML files and retire the old allow/block lists. See `font-families.log`
+- 3. Replace eligible single-face variable fonts such as GoogleSansFlex, RobotoFlex and InterVariable with lightweight static Latin fonts while keeping Roboto italics. Only `Sys*` files of 2 MiB or larger use CJK replacements. Skip collections, nonzero indices, malformed fonts and lockscreen clock families
+- 4. Preserve `/data/fonts` when Font Guard mounts fail and reduce GMS retries and rechecks at boot. Expanded simulated Android 14/16 installation tests
+- 5. **Compatibility note**: Chinese and supplementary fonts still depend on module mounts. Apps that cannot see those fonts may still show missing glyphs or crash
 
 ### v1.1.3 (versionCode: 7)
 - 1. Mitigated Android 16 `libminikin.so` crashes in Gemini conversations and GMS UI by checking actual `fvar` axes per family and `fallbackFor` at install time. Mixed Noto variable Regular and static Bold pairs now use one variable face at 400/700. All-static pairs remain unchanged

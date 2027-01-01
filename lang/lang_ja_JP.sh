@@ -37,6 +37,7 @@ MAGISK_LOW="[!] Magisk マネージャーのバージョンが 28.0 未満のた
 MAGISKV_NOFOUND="[!] Magisk のバージョンコードが検出されませんでした。バージョンチェックをスキップします..."
 ANDROID_12_OR_LOWER="[!] Android 12 以下を検出しました。Emoji フォント互換モードに切り替えます..."
 ANDROID_13_OR_HIGHER="[✓] Android 13 以上を検出しました。予備の Emoji フォントを削除します..."
+FONT_MOUNT_CONFLICT="[!] 旧版または同種のフォントモジュールがまだマウントされています。Root 管理アプリで無効化またはアンインストールし、一度再起動してからこのバージョンをインストールしてください。"
 PIF_WARNING_KSU="[!] PlayIntegrityFix モジュールが検出されました。overlayfs を使用している場合、Play サービスのアンインストール用モジュールを個別に有効化してください。"
 PIF_WARNING_KSU2="[-] KernelSU を使用中です。デフォルトのアンインストールモジュール機能を無効にしてください。"
 PIF_WARNING_MAGISK="[!] PlayIntegrityFix モジュールが検出されました。Play サービスを設定除外リストに追加してください。"

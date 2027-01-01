@@ -26,7 +26,7 @@
 - **主字体替换（`mfga_lxgw_wenkai_mono_nerd`）**：`200.ttf`、`300.ttf`、`400.ttf` 使用 `LXGWWenKaiMono Nerd Font`（Light / Regular / Medium），`700.ttf` 使用 `LXGWWenKaiMono` 西文加粗与霞鹜臻楷混合，并配齐西文/斜体/等宽母本（`Roboto-Regular.ttf`、`Roboto-Italic.ttf`、`DroidSansMono.ttf` 等）。
 - **Font Guard 只读 tmpfs 保护**：开机早期在 `/data/fonts/config` 与 `/data/fonts/files` 挂载只读空 `tmpfs`（配合 `sepolicy.rule` 与 `system_server` 命名空间核验），非破坏性阻断 GMS 字体下发，且与上游 WebUI 开关记忆 / 恢复 / 卸载还原完全联动。
 - **原生英文字体智能劫持与 Android 17 适配**：安装期自动匹配并替换 `/system`、`/product`、`/system_ext` 中的 `Roboto*`、`GoogleSans*`、`ProductSans*`、`Sys*`、`Inter*`、`DroidSans*`（按 ROM 定制族统一替换西文与数字，跳过锁屏 `*Clock*` 关联族，针对 KernelSU OverlayFS 规范分区路径并修复 SELinux 上下文，补齐 Android 17 `roboto` 家族别名）。
-- **旧版 ID 平滑迁移**：老版本 `MFGA_wenkai_mono_nerd` 用户直接覆盖刷入即可，安装脚本会自动标记移除旧模块并迁移 GMS 开关状态。
+- **升级前请先重启**：在 Root 管理器中禁用或卸载旧版或同类字体模块，重启一次后再刷入。仅点击禁用或卸载不会立即解除旧挂载。安装器会在检查通过后处理旧 ID `MFGA_wenkai_mono_nerd` 和可用的 GMS 开关状态。
 
 <a id="features"></a>
 
@@ -148,15 +148,11 @@ U+XXXX;#RRGGBB
 
 ### 5. 自动获取字体配置 <a id="xml"></a>
 
-`search_dirs.sh` 只替换设备上已有的配置。旧版 `fonts.xml` 禁止 `supportedAxes`；Android 15+ 的 `font_fallback.xml` 通过 `reverse` 同名安装。构建时如无独立的 `font_fallback.xml` 源文件，默认从静态 `fonts.xml` 生成，两者哈希相同是正常的。`tools/check_fonts.py` 在压缩前检查主字体文件和打包字体的 `fvar` 轴。ROM 专属回退字体仍由设备提供。
+`search_dirs.sh` 只替换设备上已有的配置。旧版 `fonts.xml` 禁止 `supportedAxes`；Android 15+ 的 `font_fallback.xml` 按同名模板安装。构建时如无独立的 `font_fallback.xml` 源文件，默认从静态 `fonts.xml` 生成，两者哈希相同是正常的。`tools/check_fonts.py` 在压缩前检查主字体文件和打包字体的 `fvar` 轴。ROM 专属回退字体仍由设备提供。
 
-安装时按目标机实际 SFNT 表目录和 `fvar` 轴检查同族同 `fallbackFor` 的字体。若 Regular 支持 `wght` 而 Bold 为静态，则由 Regular 提供 400/700；纯静态组合保持不变。无法配对时仅保留同一轴集合，详情见模块根目录 `font-families.log`。ROM 更新字体后请重装模块。
+标准模板在安装时按目标机实际 SFNT 表目录和 `fvar` 轴检查同族同 `fallbackFor` 的字体。若 Regular 支持 `wght` 而 Bold 为静态，则由 Regular 提供 400/700；纯静态组合保持不变。无法配对时仅保留同一轴集合，详情见模块根目录 `font-families.log`。ROM 更新字体后请重装模块。
 
-| 功能 | 控制方式 |
-|---|---|
-| 黑白名单 | 模块根目录 `fonts_list.yaml` 内，`whitelist`和`blacklist` 。白名单会放行原版不属于 `font*.xml` 规则的xml，黑名单会禁用任意即使符合规则的xml |
-| 撤销 | 根目录放置 `font*.xml`，并写在 `fonts_list.yaml` 的 `reverse` 下方，作为同名系统配置的新复制源 |
-| 关闭某行 | 在任意 `- font*.xml` 前加 `#` |
+`script/search_dirs.sh` 仅处理上述两个标准配置和四个厂商配置：`fonts_base.xml`、`fonts_ule.xml`、`flyme_font_fallback.xml`、`flyme_fallback.xml`。厂商配置仅在首个可识别的主 `zh-Hans` 族前插入一次模块中文族，保留原厂回退链。无法识别时跳过并记录日志。`fonts_customization.xml` 和其他未知配置不覆盖。
 
 ### 6. 字体工作台 <a id="workbench"></a>
 
@@ -221,7 +217,7 @@ Android Framework 根据调整量重新计算字体权重，而不是直接修�
 - 准备好自己的字体文件，格式为 `.ttf`
 - 文件名按模块的命名规则，直接用100-900整百数字表示字重：【示例，如 400 / 500 / 700】
 - 放入模块目录，覆盖或替换原主字体
-- 如需调整字体映射，修改模块根目录的 `fonts.xml` 以及 `fonts_list.yaml` 。相关说明可以看[自动获取字体配置](#xml)。
+- 如需调整标准模板的字体映射，请在构建前修改 `fonts.xml`，如有独立的 `font_fallback.xml` 也需同步修改。详见[自动获取字体配置](#xml)。
 - 重启生效
 
 ### 注意事项

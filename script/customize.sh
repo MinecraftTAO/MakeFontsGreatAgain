@@ -1,7 +1,16 @@
 SKIPUNZIP=0
 . "$MODPATH/lang/lang.sh"
 
-# 自动清理旧版模块 ID，方便老用户直接覆盖升级
+# disable/remove 只影响下次启动。只查安装进程的实时视图，不查待安装的 $MODPATH。
+if [ "${BOOTMODE:-false}" = true ]; then
+  for weight in 200 300 400 700; do
+    if [ -f "/system/fonts/$weight.ttf" ]; then
+      abort "$(msg FONT_MOUNT_CONFLICT) (/system/fonts/$weight.ttf)"
+    fi
+  done
+fi
+
+# 通过挂载检查后再迁移旧版 ID 和状态。
 LEGACY_MOD_DIR="/data/adb/modules/MFGA_wenkai_mono_nerd"
 if [ -d "$LEGACY_MOD_DIR" ]; then
   ui_print "- 检测到旧版模块 (MFGA_wenkai_mono_nerd)，已标记为重启后自动移除"
@@ -93,6 +102,18 @@ FONT_700="$MODPATH/system/fonts/700.ttf"
 FONT_LATIN_REG="$MODPATH/system/fonts/Roboto-Regular.ttf"
 FONT_LATIN_ITAL="$MODPATH/system/fonts/Roboto-Italic.ttf"
 
+# 单字面静态和可变字体均可替换；集合、异常文件和受保护的同族成员保留原厂。
+rom_font_is_single() {
+  local bytes
+  case "${1##*/}" in
+    *[Cc][Ll][Oo][Cc][Kk]*|*.ttc) return 1 ;;
+  esac
+  case " $PLAN " in *" -${1##*/} "*) return 1 ;; esac
+  bytes=$(stat -L -c %s "$1" 2>/dev/null) || return 1
+  LC_ALL=C awk -v mode=single -v path="$1" -v filesize="$bytes" \
+    -f "$MODPATH/font_families.awk" </dev/null
+}
+
 # 遍历系统可能存放字体的所有挂载点（统一规范落盘到 $MODPATH/system/... 下，避免 KernelSU OverlayFS 挂载与 SELinux 上下文异常）
 for partition in system product system_ext; do
   FONT_DIR="/$partition/fonts"
@@ -109,59 +130,72 @@ for partition in system product system_ext; do
     PLAN=""
     CONFIG="${FONT_DIR%/fonts}/etc/fonts_customization.xml"
     [ -f "$CONFIG" ] || CONFIG="/system/$partition/etc/fonts_customization.xml"
-    if [ "$SAME_PARTITION" -eq 0 ] && [ -f "$CONFIG" ]; then
+    if [ "$SAME_PARTITION" -eq 1 ]; then
+      # system 只读取排除项，不把系统回退族扩展成替换目标。
+      for config in "${FONT_DIR%/fonts}/etc/fonts.xml" "${FONT_DIR%/fonts}/etc/font_fallback.xml" "$CONFIG"; do
+        [ -s "$config" ] || continue
+        exclusions=$(LC_ALL=C awk -v mode=plan -v protect=1 -f "$MODPATH/font_families.awk" "$config") || abort "Cannot inspect $config"
+        PLAN="$PLAN $exclusions"
+      done
+    elif [ -f "$CONFIG" ]; then
       PLAN=$(LC_ALL=C awk -v mode=plan -f "$MODPATH/font_families.awk" "$CONFIG") || abort "Cannot inspect $CONFIG"
     fi
+    # 包内预置文件也会直接挂载，不能仅跳过下方生成步骤。
+    for staged in "$MOD_FONT_DIR"/*.ttf "$MOD_FONT_DIR"/*.otf "$MOD_FONT_DIR"/*.ttc; do
+      [ -f "$staged" ] || continue
+      original="$FONT_DIR/${staged##*/}"
+      [ -f "$original" ] || continue
+      if ! rom_font_is_single "$original"; then
+        ui_print "  -> 保留原厂字体 $original"
+        # 仅当同名原厂文件不安全时，把西文母本暂存到挂载树外。
+        case "$staged" in
+          "$FONT_LATIN_REG") FONT_LATIN_REG="$MODPATH/.latin-regular.ttf"; mv -f "$staged" "$FONT_LATIN_REG" || abort "Cannot move $staged" ;;
+          "$FONT_LATIN_ITAL") FONT_LATIN_ITAL="$MODPATH/.latin-italic.ttf"; mv -f "$staged" "$FONT_LATIN_ITAL" || abort "Cannot move $staged" ;;
+          *) rm -f "$staged" || abort "Cannot remove $staged" ;;
+        esac
+      fi
+    done
     for f in "$FONT_DIR"/*.ttf "$FONT_DIR"/*.otf; do
       if [ -f "$f" ]; then
         FNAME=${f##*/}
         case " $PLAN " in
-          *" -$FNAME "*) continue ;;
           *" +$FNAME "*) ;;
           *) case "$FNAME" in
                Roboto*.ttf|GoogleSans*.ttf|ProductSans*.ttf|Sys*.ttf|Inter*.ttf|DroidSans*.ttf) ;;
                *) continue ;;
              esac ;;
         esac
-        case "$FNAME" in *[Cc][Ll][Oo][Cc][Kk]*) continue ;; esac
 
         # 保留 system 预置母本，product/system_ext 则按整族计划统一替换。
         if [ "$SAME_PARTITION" -eq 1 ] && [ -f "$MOD_FONT_DIR/$FNAME" ]; then
           continue
         fi
 
+        if ! rom_font_is_single "$f"; then
+          ui_print "  -> 保留原厂字体 $f"
+          continue
+        fi
         mkdir -p "$MOD_FONT_DIR"
         chmod 0755 "$MOD_FONT_DIR" 2>/dev/null
 
-        # 智能字重与字形匹配
-        TARGET_FONT="$FONT_400" # 默认使用 400 常规体兜底
-
-        # 利用 grep 忽略大小写智能分析文件名，赋予正确的粗细/斜体
-        if echo "$FNAME" | grep -qiE "bold|black|heavy|700|800|900"; then
-          [ -f "$FONT_700" ] && TARGET_FONT="$FONT_700"
-        elif echo "$FNAME" | grep -qiE "light|300"; then
-          [ -f "$FONT_300" ] && TARGET_FONT="$FONT_300"
-        elif echo "$FNAME" | grep -qiE "thin|200"; then
-          [ -f "$FONT_200" ] && TARGET_FONT="$FONT_200"
-        elif echo "$FNAME" | grep -qi "italic"; then
-          # 斜体优先使用西文斜体母本（无 CJK，中文仍走系统回退链保持正常字重）
-          if [ -f "$FONT_LATIN_ITAL" ]; then
-            TARGET_FONT="$FONT_LATIN_ITAL"
-          elif [ -f "$FONT_400" ]; then
-            TARGET_FONT="$FONT_400"
-          fi
-        elif echo "$FNAME" | grep -qiE "^(GoogleSans|ProductSans|InterVariable)"; then
-          # GoogleSans / GoogleSansFlex / ProductSans（Pixel / PixelOS / AOSP fonts_customization.xml）：
-          # 优先使用轻量西文母本（~241KB，无 CJK 与 U+E000 冲突），英文走霞鹜文楷，中文按回退链正常区分 200/300/400/700 字重
-          if [ -f "$FONT_LATIN_REG" ]; then
-            TARGET_FONT="$FONT_LATIN_REG"
-          elif [ -f "$FONT_400" ]; then
-            TARGET_FONT="$FONT_400"
-          fi
-        elif echo "$FNAME" | grep -qiE "medium|500|600"; then
-          # 遇到中粗体（Medium），因为霞鹜文楷没有 500.ttf，这里回退到常规的 400 渲染
-          [ -f "$FONT_400" ] && TARGET_FONT="$FONT_400"
-        fi
+        # 西文不按粗细选择 CJK 母本；BoldItalic 等复合名称优先保留斜体。
+        TARGET_FONT="$FONT_LATIN_REG"
+        case "$FNAME" in
+          *[Ii][Tt][Aa][Ll][Ii][Cc]*) TARGET_FONT="$FONT_LATIN_ITAL" ;;
+        esac
+        # 只有大体积 Sys 字体按中文处理（大小是启发式判断）。
+        case "$FNAME" in
+          Sys*)
+            size=$(stat -L -c %s "$f" 2>/dev/null) || continue
+            if [ "$size" -ge 2097152 ]; then
+              case "$(printf '%s' "$FNAME" | tr '[:upper:]' '[:lower:]')" in
+                *bold*|*black*|*heavy*|*700*|*800*|*900*) TARGET_FONT="$FONT_700" ;;
+                *light*|*300*) TARGET_FONT="$FONT_300" ;;
+                *thin*|*200*) TARGET_FONT="$FONT_200" ;;
+                *) TARGET_FONT="$FONT_400" ;;
+              esac
+            fi ;;
+        esac
 
         # 同分区 (/system/fonts) 使用硬链接零体积替换；跨分区 (/product, /system_ext) 使用独立副本，避免 OverlayFS 跨挂载点共享 inode
         [ -s "$TARGET_FONT" ] || abort "Missing $TARGET_FONT"
@@ -179,23 +213,33 @@ for partition in system product system_ext; do
   fi
 done
 
+rm -f "$MODPATH/.latin-regular.ttf" "$MODPATH/.latin-italic.ttf"
+
 # 按最终挂载视图检查：模块母本优先，ROM 补字由 /system/fonts 提供。
 FONT_MANIFEST="$MODPATH/.font-paths"
-FONT_LOG="$MODPATH/font-families.log"
-: > "$FONT_LOG" || abort "Cannot create font log"
+# ROM first, then module: font_families.awk indexes by basename, last path wins.
 for f in /system/fonts/* "$MODPATH"/system/fonts/*; do
   [ ! -f "$f" ] || printf '%s\n' "$f"
 done > "$FONT_MANIFEST" || abort "Cannot list fonts"
-for etc in "$MODPATH/system/etc" "$MODPATH/system/product/etc" "$MODPATH/system/system_ext/etc"; do
-  for xml in "$etc/fonts.xml" "$etc/font_fallback.xml"; do
-    [ -f "$xml" ] || continue
-    echo "[$xml]" >> "$FONT_LOG"
-    LC_ALL=C awk -v mode=repair -v manifest="$FONT_MANIFEST" -v logpath="$FONT_LOG" \
-      -f "$MODPATH/font_families.awk" "$xml" > "$xml.tmp" &&
-      [ -s "$xml.tmp" ] && mv -f "$xml.tmp" "$xml" || abort "Cannot repair $xml"
-  done
-done
-rm -f "$FONT_MANIFEST"
+while IFS='|' read -r xml original; do
+  echo "[$xml]" >> "$FONT_LOG"
+  case "${xml##*/}" in
+    fonts.xml|font_fallback.xml)
+      LC_ALL=C awk -v mode=repair -v manifest="$FONT_MANIFEST" -v logpath="$FONT_LOG" \
+        -f "$MODPATH/font_families.awk" "$xml" > "$xml.tmp" &&
+        [ -s "$xml.tmp" ] && mv -f "$xml.tmp" "$xml" || abort "Cannot repair $xml" ;;
+    *)
+      # Never give OEM nodes to repair. Verify the exact insertion and its four faces.
+      if [ -s "$FONT_200" ] && [ -s "$FONT_300" ] && [ -s "$FONT_400" ] && [ -s "$FONT_700" ] &&
+         LC_ALL=C awk -v verify="$xml" -f "$MODPATH/vendor_family.awk" "$original"; then
+        echo "Verified OEM: $original" >> "$FONT_LOG"
+      else
+        rm -f "$xml" || abort "Cannot discard $xml"
+        echo "Skip OEM: $original (verification failed)" >> "$FONT_LOG"
+      fi ;;
+  esac
+done < "$XML_LIST"
+rm -f "$FONT_MANIFEST" "$XML_LIST"
 while IFS= read -r line; do ui_print "  -> $line"; done < "$FONT_LOG"
 
 # 修正 search_dirs.sh 与英文字体劫持在 customize.sh 中新创建目录/文件的 SELinux 上下文与权限：

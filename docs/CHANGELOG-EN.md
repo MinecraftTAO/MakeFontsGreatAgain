@@ -99,7 +99,7 @@ Example: Private-UseTest.ttf,(U+F002B-U+F003B;U+F0038-U+F003F)
  - 6.Optimized weiui scaling and buttons.
  
  16.1.0.02-23-fix6(1610022306)
- - 1.search_dirs.sh: Added an undo feature. You can place a font*.xml in the module root directory and add font*.xml under reverse in fonts_list.yaml as a new copy source for system fonts with the same name, instead of always using the module root fonts.xml.
+ - 1.search_dirs.sh: Added per-file template selection (legacy configuration mechanism now retired).
  - 2.search_dirs.sh: Optimized the disable function. Adding # before any font*.xml line will skip processing that line.
  - 3.customize.sh: Improved Xiaomi device detection. Whether ro.mi.os.version.name or ro.miui.ui.version.name exists determines if processing is done.
  - 4.Adapted to Unicode 18.0 Archaic Cuneiform Numerals block symbols (U+12550..U+1268F):
@@ -111,7 +111,7 @@ Example: Private-UseTest.ttf,(U+F002B-U+F003B;U+F0038-U+F003F)
  
  16.1.0.01-23-fix3(1610012303)
  - 1.lang.sh: Adapted for more scenarios; switched to a new recognition format compliant with BCP 47.
- - 2.search_dirs.sh: Added whitelist/blacklist support, controlled by fonts_list.yaml in the module root directory.
+ - 2.search_dirs.sh: Added allow/block lists (now replaced by a fixed set of supported names).
  
  16.0.9.01-21-fix(1609012102)
  - 1.customize.sh: Adjusted the version_check logic and indentation to avoid potential misjudgments and unknown operand errors.

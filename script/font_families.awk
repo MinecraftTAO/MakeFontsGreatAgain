@@ -1,6 +1,10 @@
 # BusyBox awk. Tokenize the module's familyset and ROM customization files.
 # Keep all original XML outside changed <font> nodes, including comments.
 BEGIN {
+    if (mode == "single") {
+        # Both static and variable standalone faces can use a static replacement.
+        exit (inspect(path, 0) == "?" ? 1 : 0)
+    }
     if (mode == "repair") {
         while ((rc = (getline path < manifest)) > 0) {
             name = path
@@ -39,12 +43,23 @@ function tag(p) { return sprintf("%c%c%c%c",byte[p],byte[p+1],byte[p+2],byte[p+3
 function inspect(path, face,    n,p,count,off,len,start,stride,i,j,t,a,s) {
     n = readbytes(path, 0, 2048)
     if (tag(0) == "ttcf") {
+        if (mode == "single") return "?"
         if (face >= u32(8) || 16+4*face > n) return "?"
         n = readbytes(path, u32(12+4*face), 2048)
     }
     if (n < 12 || (u32(0) != 65536 && tag(0) != "OTTO" && tag(0) != "true")) return "?"
     count = u16(4)
     if (!count || 12+16*count > n) return "?"
+    if (mode == "single") {
+        # Reject truncated tables and bogus directories before accepting either kind.
+        for (p = 12; p < 12+16*count; p += 16) {
+            t = tag(p); off = u32(p+8); len = u32(p+12)
+            if (t in tables || off < 12+16*count || off+len > filesize) return "?"
+            tables[t] = len
+        }
+        if (tables["head"] < 54 || tables["maxp"] < 6 || tables["cmap"] < 4 ||
+            !(tables["CFF "] || tables["CFF2"] || (tables["glyf"] && tables["loca"]))) return "?"
+    }
     for (p = 12; p < 12+16*count; p += 16) {
         if (tag(p) != "fvar") continue
         off = u32(p+8); len = u32(p+12)
@@ -81,7 +96,8 @@ function repair(g,    i,key,first,diff,reg,bold,total,keep,stem,w) {
         if (!first) first = sig[i]
         if (first != sig[i]) diff = 1
         total++
-        if (!keep || weight[i] == 400) keep = i
+        # Never let a later italic 400 displace the regular face on an axis conflict.
+        if (!keep || (weight[i] == 400 && (weight[keep] != 400 || style[i] == "normal"))) keep = i
         if (weight[i] == 400 && file[i] ~ /-Regular\.[ot]tf$/ && sig[i] ~ /:wght:/) reg = i
         if (weight[i] == 700 && sig[i] == "static") bold = i
     }
@@ -120,7 +136,7 @@ function plan(    i,f,changed,k) {
             if (skip[k] && !blocked[f]) { blocked[f] = 1; changed = 1 }
         }
     } while (changed)
-    for (f in selected) if (selected[f] && f ~ /^[-a-zA-Z0-9_.+]+\.[ot]tf$/) printf "%s%s ", (blocked[f] ? "-" : "+"), f
+    for (f in selected) if (selected[f] && (!protect || blocked[f]) && f ~ /^[-a-zA-Z0-9_.+]+\.[ot]tf$/) printf "%s%s ", (blocked[f] ? "-" : "+"), f
 }
 NR == 1 { if (mode == "repair") printf "%s", $0; next }
 {
@@ -130,6 +146,7 @@ NR == 1 { if (mode == "repair") printf "%s", $0; next }
         if ($0 ~ /-->/) comment = 0
     } else if ($0 ~ /^family[[:space:]>]/) {
         fam++; nf = 0; inside = 1
+        if (mode == "plan" && tolower(attr($0, "name")) ~ /clock/) skip[fam] = 1
     } else if (inside && $0 ~ /^font[[:space:]>]/) {
         nf++; inFont = 1
         pos = index(raw, ">")
@@ -169,6 +186,7 @@ NR == 1 { if (mode == "repair") printf "%s", $0; next }
     }
 }
 END {
+    if (mode == "single") exit
     if (failed || inside || inFont || comment) exit 1
     if (mode == "plan") plan()
     else if (!fam) exit 1

@@ -159,7 +159,10 @@ DEL_GMSF() {
   echo "$(msg DEL_GMS_FONT)"
   del_fail=0
 
-  if [ -d /data/fonts ]; then
+  # A failed early guard must not trigger a destructive fallback later in boot.
+  if [ "$MFGA_BOOT" = 1 ]; then
+    echo "Font guard: preserving underlying /data/fonts during boot."
+  elif [ -d /data/fonts ]; then
     # A mount may be visible to system_server even if it is hidden here.
     SYSTEM_SERVER_PID=$(system_server_pid)
     SYSTEM_MOUNTS="/proc/$SYSTEM_SERVER_PID/mountinfo"

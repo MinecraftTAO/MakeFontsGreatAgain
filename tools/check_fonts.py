@@ -32,9 +32,10 @@ def check(stage, xml):
                 raise ValueError(f'{xml}: invalid font name {name!r}')
             path = stage / 'system/fonts' / name
             declared = face.get('supportedAxes')
+            # RobotoFlex-Regular is supplied by the ROM, not a static package clone.
             main = re.fullmatch(r'(?:\d+|Roboto(?:Flex)?-.*|DroidSansMono|ZDigit-.*)\.ttf', name)
             if not path.is_file():
-                if main or declared is not None:
+                if (main and name != 'RobotoFlex-Regular.ttf') or declared is not None:
                     raise ValueError(f'{xml}: missing {name}')
                 continue  # Optional system fonts (Noto, OEM, etc.) belong to the ROM.
             actual = axes(path, int(face.get('index', '0')))

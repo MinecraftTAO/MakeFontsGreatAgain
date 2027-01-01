@@ -26,7 +26,7 @@
 - **LXGW WenKai Mono Nerd Primary Fonts (`mfga_lxgw_wenkai_mono_nerd`)**: `200.ttf`, `300.ttf`, and `400.ttf` use `LXGWWenKaiMono Nerd Font` (Light / Regular / Medium); `700.ttf` mixes bold `LXGWWenKaiMono` Latin glyphs with `LXGW ZhenKai`; includes matching Latin/italic/monospace masters (`Roboto-Regular.ttf`, `Roboto-Italic.ttf`, `DroidSansMono.ttf`, etc.).
 - **Non-destructive Font Guard**: Mounts empty read-only `tmpfs` overlays onto `/data/fonts/config` and `/data/fonts/files` during `post-fs-data` (with `sepolicy.rule` and `system_server` mount-namespace verification), blocking GMS font pushes without erasing underlying files while staying fully synced with the WebUI toggle and uninstall restore flow.
 - **Smart Latin Font Hijacking & Android 17 Fixes**: Automatically replaces system `Roboto*`, `GoogleSans*`, `ProductSans*`, `Sys*`, `Inter*`, and `DroidSans*` across `/system`, `/product`, and `/system_ext` at install time (replacing Latin faces together within OEM families except groups linked to lockscreen `*Clock*` fonts, normalizing partition paths and SELinux contexts for KernelSU OverlayFS, and restoring the Android 17 `roboto` family alias).
-- **Smooth Legacy Migration**: Existing users of `MFGA_wenkai_mono_nerd` can flash directly over it; `customize.sh` automatically schedules removal of the old module ID and migrates the GMS toggle state.
+- **Before upgrading**: Disable or uninstall the old or conflicting font module in your root manager, reboot once, then flash this version. Marking a module disabled or removed does not immediately unmount it. After the check, the installer handles the legacy `MFGA_wenkai_mono_nerd` ID and any remaining GMS toggle state.
 
 <a id="features"></a>
 
@@ -148,15 +148,11 @@ Assign a fixed color to the glyph of a specified Unicode character. The change i
 
 ### 5. Automatic Font Config Detection <a id="xml"></a>
 
-`search_dirs.sh` replaces existing configs only. Legacy `fonts.xml` forbids `supportedAxes`. Android 15+ `font_fallback.xml` is installed by name via `reverse`. Unless a dedicated modern source exists, the build copies the static legacy config, so identical hashes are expected. Before packaging, `tools/check_fonts.py` checks primary files and `fvar` axes of bundled fonts. ROM-specific fallbacks remain device-provided.
+`search_dirs.sh` replaces existing configs only. Legacy `fonts.xml` forbids `supportedAxes`. Android 15+ `font_fallback.xml` is installed by name. Unless a dedicated modern source exists, the build copies the static legacy config, so identical hashes are expected. Before packaging, `tools/check_fonts.py` checks primary files and `fvar` axes of bundled fonts. ROM-specific fallbacks remain device-provided.
 
-At installation, SFNT and `fvar` checks group faces by family and `fallbackFor`. A `wght` Regular paired with static Bold supplies both 400/700; all-static pairs are unchanged. Unmatched mixed groups retain one consistent axis set. See `font-families.log` in the module directory. Reinstall after ROM font updates.
+For standard templates, SFNT and `fvar` checks group faces by family and `fallbackFor`. A `wght` Regular paired with static Bold supplies both 400/700; all-static pairs are unchanged. Unmatched mixed groups retain one consistent axis set. See `font-families.log` in the module directory. Reinstall after ROM font updates.
 
-| Feature | How to Control |
-|---|---|
-| Whitelist / blacklist | `whitelist` and `blacklist` in `fonts_list.yaml` in the module root. The whitelist lets through XML files that the original rules for `font*.xml` would not match; the blacklist disables any XML file, even one that matches the rules |
-| Revert | Place a `font*.xml` in the root directory and list it under `reverse` in `fonts_list.yaml`; it becomes the new copy source for the system config of the same name |
-| Disable a line | Add `#` before any `- font*.xml` entry |
+`script/search_dirs.sh` handles only the two standard configs above and four OEM configs: `fonts_base.xml`, `fonts_ule.xml`, `flyme_font_fallback.xml`, `flyme_fallback.xml`. For OEM configs it inserts the module family once before the first recognized primary `zh-Hans` family, preserving the original fallback chain. Unsupported structures are skipped and logged. `fonts_customization.xml` and unknown configs are never replaced.
 
 ### 6. Font Workbench <a id="workbench"></a>
 
@@ -221,7 +217,7 @@ The module lets you replace the **main font** yourself. The main font handles En
 - Prepare your own font files in `.ttf` format
 - Name the files following the module's naming rule, using round hundreds from 100 to 900 for the weight [for example 400 / 500 / 700]
 - Put them into the module directory, overwriting or replacing the original main font
-- To adjust the font mapping, edit `fonts.xml` and `fonts_list.yaml` in the module root. See [Automatic Font Config Detection](#xml) for details.
+- To change standard font mappings, edit `fonts.xml` and any dedicated `font_fallback.xml` before building. See [Automatic Font Config Detection](#xml).
 - Reboot to apply
 
 ### Notes

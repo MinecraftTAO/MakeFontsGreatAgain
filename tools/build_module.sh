@@ -27,16 +27,11 @@ REQUIRED_FONTS=(
   "DroidSansMono.ttf"
 )
 
-ROBO_CLONES=(
-  "RobotoFlex-Regular.ttf"
-  "SysFont-Regular.ttf"
-  "SysSans-En-Regular.ttf"
-)
-
 RUNTIME_SCRIPTS=(
   "action.sh"
   "customize.sh"
   "font_families.awk"
+  "vendor_family.awk"
   "font_guard.sh"
   "post-fs-data.sh"
   "recolor_glyph.sh"
@@ -49,7 +44,6 @@ RUNTIME_SCRIPTS=(
 ROOT_FILES=(
   "sepolicy.rule"
   "fonts.xml"
-  "fonts_list.yaml"
   "banner.png"
   "LICENSES.md"
   "README.md"
@@ -181,6 +175,9 @@ trap 'rm -rf "$STAGE_DIR"' EXIT
 log "Extracting upstream base $UPSTREAM_ASSET_NAME..."
 python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$UPSTREAM_ZIP" "$STAGE_DIR"
 
+# Do not ship the obsolete XML policy inherited from older MFGA releases.
+rm -f "$STAGE_DIR/fonts_list.yaml"
+
 # Copy module.prop with resolved version / versionCode
 python3 - "$ROOT_DIR/module.prop" "$STAGE_DIR/module.prop" "$VERSION" "$VERSION_CODE" <<'PY'
 import re, sys
@@ -225,9 +222,8 @@ for font in "${REQUIRED_FONTS[@]}"; do
   cp -f "$CUSTOM_FONTS_DIR/$font" "$STAGE_DIR/system/fonts/$font"
 done
 
-for clone in "${ROBO_CLONES[@]}"; do
-  cp -f "$CUSTOM_FONTS_DIR/Roboto-Regular.ttf" "$STAGE_DIR/system/fonts/$clone"
-done
+# Never ship static clones, including copies inherited from the upstream ZIP.
+rm -f "$STAGE_DIR/system/fonts/"{RobotoFlex-Regular,SysFont-Regular,SysSans-En-Regular}.ttf
 
 # Generate the modern config independently of the upstream base. Static faces
 # need no supportedAxes on either API; allow a dedicated modern source later.
